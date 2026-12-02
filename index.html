@@ -77,7 +77,7 @@ body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var
       <button class="btn t" id="bSnd" aria-label="Toggle sound">SND</button>
     </div>
     <div class="grip"><div class="grille"></div></div>
-    <div class="plate">MK.IV · CAMERA · GYRO · IR · SONAR</div>
+    <div class="plate">MK.V · CAMERA · GYRO · IR · RANGING SONAR</div>
   </div>
   <p class="hint" id="hint">Press <b>PWR</b>, allow camera and motion, then hold the phone upright and sweep the back camera around. <b>MODE</b> switches between heartbeat radar, thermal and sonar.</p>
 </div>
@@ -93,8 +93,7 @@ const RANGES=[5,10,20,40];
 const LIVING={person:[1.7,.48],cat:[.3,0],dog:[.6,0],bird:[.2,0],horse:[1.6,0],sheep:[.8,0],cow:[1.4,0],elephant:[3,0],bear:[1.2,0],zebra:[1.4,0],giraffe:[4.5,0]};
 const LENS={wide:66,tele:24};                       // degrees across the image's long side: main camera, 3× telephoto
 const MODES=['hb','ir','son'], MODE_K={hb:'HB',ir:'IR',son:'SON'};
-const SENS=[{k:'LOW',t:9},{k:'MED',t:6},{k:'HIGH',t:3.5}];
-const F0=19500;                                     // sonar carrier, Hz
+const SENS=[{k:'LOW',t:6},{k:'MED',t:3.5},{k:'HIGH',t:2.5}];   // sonar: echo change vs the room's normal
 const LIVE='https://smh4004.github.io/heartbeat-sensor/';
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
 const SEG_MODEL='https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite';
@@ -126,7 +125,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const say=t=>{hint.innerHTML=t};
 
 /* ---------- audio ---------- */
-function audio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
+function audio(){try{if(!ac){const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({sampleRate:48000})}catch(e){ac=new AC()}}if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
 function env(g,t,peak,a,d){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
 function tone(f,f2,v,t,dur,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(g,t,v,.004,dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.05)}
 function ping(){if(!S.sound||!ac)return;const t=ac.currentTime;tone(1680,1545,.09,t,.16);tone(3360,3090,.025,t,.16)}
@@ -364,46 +363,94 @@ function thermal(now){
   return true;
 }
 
-/* ---------- sonar: inaudible tone out, Doppler shift back ---------- */
+/* ---------- sonar: near-silent chirps out, echoes timed back ---------- */
+const SON={f0:17500,f1:20500,P:2048,maxR:4,step:100};
 let sonar=null, mic=null, sonarMsg='';
+function fftc(re,im,inv){                            // in-place radix-2 FFT
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const ang=(inv?2:-2)*PI/len,wr=Math.cos(ang),wi=Math.sin(ang),h=len>>1;
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;
+      for(let j=0;j<h;j++){const a=i+j,b=a+h,xr=re[b]*cr-im[b]*ci,xi=re[b]*ci+im[b]*cr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+  if(inv)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}
+}
+function makeChirp(sr){                              // one period of a tapered linear chirp
+  const P=SON.P,T=P/sr,k=(SON.f1-SON.f0)/T,tp=Math.round(P*.08),s=new Float32Array(P);
+  for(let n=0;n<P;n++){const t=n/sr,w=n<tp?.5-.5*Math.cos(PI*n/tp):n>=P-tp?.5-.5*Math.cos(PI*(P-1-n)/tp):1;s[n]=w*Math.sin(2*PI*(SON.f0*t+k*t*t/2))}
+  return s;
+}
 async function sonarStart(g){
   if(sonar||mic||!ac)return;
   sonarMsg='';
-  if(ac.sampleRate<40000){sonarMsg='AUDIO RATE TOO LOW';return}
-  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})}
+  const sr=ac.sampleRate; if(sr<40000){sonarMsg='AUDIO RATE TOO LOW';return}
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false})}
   catch(e){sonarMsg='MIC BLOCKED';mic=null;return}
   if(g!==gen||S.mode!=='son'||state!=='live'){mic.getTracks().forEach(t=>t.stop());mic=null;return}
-  const src=ac.createMediaStreamSource(mic),an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.25;src.connect(an);
-  const osc=ac.createOscillator(),gn=ac.createGain();osc.frequency.value=F0;gn.gain.value=.0001;osc.connect(gn).connect(ac.destination);osc.start();
-  gn.gain.exponentialRampToValueAtTime(.45,ac.currentTime+.2);
-  sonar={src,an,osc,gn,buf:new Float32Array(an.frequencyBinCount),t0:performance.now(),base:null,vbase:null,lvl:0,dir:0,voice:0,car:-200,hist:[],histAt:0,hit:0,st:'cal'};
+  const P=SON.P, chirp=makeChirp(sr), buf=ac.createBuffer(1,P,sr); buf.copyToChannel(chirp,0);
+  const out=ac.createBufferSource(); out.buffer=buf; out.loop=true;
+  const gn=ac.createGain(); gn.gain.value=.0001; out.connect(gn).connect(ac.destination); out.start();
+  gn.gain.exponentialRampToValueAtTime(.5,ac.currentTime+.3);
+  const src=ac.createMediaStreamSource(mic), an=ac.createAnalyser(); an.fftSize=4*P; an.smoothingTimeConstant=0; src.connect(an);
+  const Tr=new Float64Array(P),Ti=new Float64Array(P); Tr.set(chirp); fftc(Tr,Ti,false);
+  const K=Math.ceil(2*SON.maxR/343*sr)+8;
+  sonar={src,an,out,gn,sr,Tr,Ti,K,td:new Float32Array(4*P),fd:new Float32Array(2*P),re:new Float64Array(P),im:new Float64Array(P),
+    cr:new Float32Array(K),ci:new Float32Array(K),pr:null,pi:null,m:new Float32Array(K),sm:new Float32Array(K),noise:new Float32Array(K),
+    t0:performance.now(),ncal:0,stepAt:0,st:'cal',tracks:[],hist:[],hit:0,vbase:null,voice:0};
 }
 function sonarStop(){
-  if(sonar){try{sonar.gn.gain.setTargetAtTime(.0001,ac.currentTime,.03);sonar.osc.stop(ac.currentTime+.25);sonar.src.disconnect()}catch(e){}sonar=null}
+  if(sonar){try{sonar.gn.gain.setTargetAtTime(.0001,ac.currentTime,.03);sonar.out.stop(ac.currentTime+.25);sonar.src.disconnect()}catch(e){}sonar=null}
   if(mic){mic.getTracks().forEach(t=>t.stop());mic=null}
 }
-function sonarRead(now){
-  const s=sonar; s.an.getFloatFrequencyData(s.buf);
-  const b=s.buf,bw=ac.sampleRate/s.an.fftSize,c0=Math.round(F0/bw);
-  let cb=c0;for(let i=c0-3;i<=c0+3;i++)if(b[i]>b[cb])cb=i;
-  s.car=b[cb];
-  if(!(s.car>-110)){s.st='noecho';s.lvl*=.8;return}
-  const lin=x=>Math.pow(10,x/10),hi=Math.round(260/bw);
-  let up=1e-14,dn=1e-14;for(let i=4;i<=hi;i++){up+=lin(b[cb+i]);dn+=lin(b[cb-i])}   // ±23–260 Hz: walking-speed shifts
-  const ratio=10*Math.log10((up+dn)/lin(s.car));
-  let v=1e-14,n=0;for(let i=Math.round(300/bw);i<=Math.round(3400/bw);i++){v+=lin(b[i]);n++}
-  const vdb=10*Math.log10(v/n);
-  if(now-s.t0<2500){s.base=s.base==null?ratio:s.base*.9+ratio*.1;s.vbase=s.vbase==null?vdb:s.vbase*.9+vdb*.1;s.st='cal';return}
-  const raw=Math.max(0,ratio-s.base);
-  if(raw<2)s.base=s.base*.998+ratio*.002;            // follow slow drift while the room is quiet
-  if(now-s.hit>500){if(vdb<s.vbase+3)s.vbase=s.vbase*.995+vdb*.005;s.voice=s.voice*.8+.2*Math.max(0,vdb-s.vbase)}
-  const still=headRate<.5;
-  s.lvl=still?s.lvl*.6+raw*.4:s.lvl*.8;
-  s.dir=s.dir*.7+.3*10*Math.log10(up/dn);
-  s.st=!still?'move':s.lvl>SENS[S.sens].t?'motion':'quiet';
-  if(now-s.histAt>50){s.histAt=now;s.hist.push(s.lvl);if(s.hist.length>240)s.hist.shift()}
-  if(s.st==='motion'&&now-s.hit>1200){s.hit=now;heartbeat(.35,false);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
+function sonarZero(){if(sonar){sonar.t0=performance.now();sonar.ncal=0;sonar.pr=null;sonar.tracks=[];sonar.hist=[];sonar.vbase=null}}
+const toRange=(k,sr)=>k/sr*343/2;
+function sonarStep(now){
+  const s=sonar,P=SON.P,re=s.re,im=s.im,K=s.K;
+  // sound level in the voice band, for the SOUND readout
+  s.an.getFloatFrequencyData(s.fd);
+  {const bw=s.sr/(4*P);let v=1e-14,n=0;for(let i=Math.round(300/bw);i<=Math.round(3400/bw);i++){v+=Math.pow(10,s.fd[i]/10);n++}
+   const vdb=10*Math.log10(v/n);
+   if(s.vbase==null)s.vbase=vdb;else if(now-s.hit>600){if(vdb<s.vbase+3)s.vbase=s.vbase*.97+vdb*.03;s.voice=s.voice*.6+.4*Math.max(0,vdb-s.vbase)}}
+  // matched filter: fold four chirp periods, correlate with the chirp, keep the envelope
+  s.an.getFloatTimeDomainData(s.td);
+  re.fill(0);im.fill(0);
+  for(let m=0;m<4;m++){const o=m*P;for(let k=0;k<P;k++)re[k]+=s.td[o+k]}
+  fftc(re,im,false);
+  for(let i=0;i<P;i++){const xr=re[i],xi=im[i],tr=s.Tr[i],ti=-s.Ti[i];re[i]=xr*tr-xi*ti;im[i]=xr*ti+xi*tr}
+  for(let i=1;i<P/2;i++){re[i]*=2;im[i]*=2}
+  for(let i=P/2+1;i<P;i++){re[i]=0;im[i]=0}
+  fftc(re,im,true);
+  let i0=0,best=-1;                                  // the speaker-to-mic path is always the loudest echo
+  for(let i=0;i<P;i++){const p=re[i]*re[i]+im[i]*im[i];if(p>best){best=p;i0=i}}
+  const smp=[];for(let i=0;i<P;i+=16)smp.push(re[i]*re[i]+im[i]*im[i]);smp.sort((a,b)=>a-b);
+  if(!(best>smp[smp.length>>1]*80)){s.st='noecho';s.pr=null;return}
+  const a0=Math.sqrt(best),ur=re[i0]/a0,ui=-im[i0]/a0;
+  for(let k=0;k<K;k++){const j=(i0+k)%P,xr=re[j],xi=im[j];s.cr[k]=(xr*ur-xi*ui)/a0;s.ci[k]=(xr*ui+xi*ur)/a0}
+  if(!s.pr){s.pr=Float32Array.from(s.cr);s.pi=Float32Array.from(s.ci);return}
+  const m=s.m,sm=s.sm;                               // what changed since the last look = what moved
+  let any=0;for(let k=0;k<K;k++){m[k]=Math.hypot(s.cr[k]-s.pr[k],s.ci[k]-s.pi[k]);any+=m[k]}
+  if(any===0)return;                                 // no new audio since the last look
+  s.pr.set(s.cr);s.pi.set(s.ci);
+  for(let k=0;k<K;k++){let a=0,c=0;for(let j=k-3;j<=k+3;j++)if(j>=0&&j<K){a+=m[j];c++}sm[k]=a/c}
+  if(now-s.t0<2500){for(let k=0;k<K;k++)s.noise[k]=s.ncal?s.noise[k]+(sm[k]-s.noise[k])/(s.ncal+1):sm[k];s.ncal++;s.st='cal';return}
+  for(let k=0;k<K;k++)if(sm[k]<3*s.noise[k])s.noise[k]+=(sm[k]-s.noise[k])*.03;
+  if(headRate>.5){s.st='move';return}
+  const thr=SENS[S.sens].t,kmin=Math.round(2*.3/343*s.sr),gap=Math.round(2*.5/343*s.sr),snr=k=>sm[k]/(s.noise[k]+1e-12);
+  const found=[];
+  let k1=-1,b1=thr;for(let k=kmin;k<K;k++){const v=snr(k);if(v>b1){b1=v;k1=k}}
+  if(k1>=0){found.push({r:toRange(k1,s.sr),v:b1});
+    let k2=-1,b2=Math.max(thr*1.25,b1*.35);for(let k=kmin;k<K;k++)if(Math.abs(k-k1)>gap){const v=snr(k);if(v>b2){b2=v;k2=k}}
+    if(k2>=0)found.push({r:toRange(k2,s.sr),v:b2})}
+  for(const f of found){
+    const t=s.tracks.find(t=>Math.abs(t.r-f.r)<.45&&t.upd!==now);
+    if(t){const dt=Math.max(.05,(now-t.seen)/1000),nr=t.r+(f.r-t.r)*.5;t.v=t.v*.6+.4*(nr-t.r)/dt;t.r=nr;t.seen=now;t.snr=f.v;t.upd=now}
+    else s.tracks.push({r:f.r,v:0,seen:now,snr:f.v,upd:now});
+  }
+  s.tracks=s.tracks.filter(t=>now-t.seen<1500).sort((a,b)=>b.seen-a.seen||b.snr-a.snr).slice(0,3);
+  s.st=found.length?'motion':'quiet';
+  s.hist.push({t:now,d:found});while(s.hist.length&&now-s.hist[0].t>12000)s.hist.shift();
+  if(found.length&&now-s.hit>1500){s.hit=now;const r=found[0].r;heartbeat(.25+.35*clamp(1-r/SON.maxR,0,1),r<1.2);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
 }
+const camMatch=(t,now)=>{let best=null,bd=1e9;for(const c of contacts){if(now-c.seen>3000)continue;const e=Math.abs(Math.hypot(c.x,c.y)-t.r);if(e<Math.max(.5,.3*t.r)&&e<bd){bd=e;best=c}}return best};
 
 /* ---------- power ---------- */
 function fail(lines,g){if(g!==gen)return;state='error';errLines=lines;led.className='led err';stopCam()}
@@ -414,7 +461,7 @@ const linkHtml=`<a href="${LIVE}">smh4004.github.io/heartbeat-sensor</a>`;
 
 async function powerOn(){
   askOrientation(); audio();                         // both must start inside the tap
-  const g=++gen; state='boot'; bootLines=['SENSOR MK.IV']; contacts=[]; blips=[]; dets=[]; cal=null;
+  const g=++gen; state='boot'; bootLines=['SENSOR MK.V']; contacts=[]; blips=[]; dets=[]; cal=null;
   led.className='led on'; $('bPwr').classList.add('lit'); buzz(20);
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     fail(['NO CAMERA ACCESS HERE','OPEN THE HTTPS LINK','IN SAFARI OR CHROME'],g);
@@ -459,7 +506,7 @@ function refresh(){
   $('title').textContent=m==='ir'?'THERMAL SIGHT':m==='son'?'ACOUSTIC SONAR':'PULSE SENSOR';
   if(state==='live'){led.className='led '+(m==='ir'?'ir':m==='son'?'son':'on');
     say(m==='ir'?'Thermal view. People and animals glow hot; brackets show distance. <b>PAL</b> changes the palette.'
-      :m==='son'?'Turn the volume up, set the phone down or hold it still. It hears movement within a few metres in every direction, even behind paper or curtains. <b>ZERO</b> relearns the room.'
+      :m==='son'?'Turn the volume up, set the phone down or hold it still. Rings show how far away something is moving, even behind paper or curtains. A ring becomes a blip with a direction when the camera sees that person too. <b>ZERO</b> relearns the room.'
       :gyroLive()?'Sweep slowly. Solid blips are in sight now, hollow ones are last seen. <b>ZOOM</b> for distance, <b>CAL</b> to calibrate.'
       :'No motion sensor data, so blips only track what the camera sees right now.')}
 }
@@ -480,7 +527,7 @@ $('bZoom').onclick=async()=>{
   if(state==='live'&&want!==curLens&&lenses[want])try{await openCam(want,gen)}catch(e){}
 };
 $('bCam').onclick=()=>{
-  if(S.mode==='ir')S.tgt=!S.tgt;else if(S.mode==='son'){if(sonar){sonar.t0=performance.now();sonar.base=null;sonar.vbase=null;sonar.hist=[]}}else S.cam=!S.cam;
+  if(S.mode==='ir')S.tgt=!S.tgt;else if(S.mode==='son')sonarZero();else S.cam=!S.cam;
   save();tick();refresh()};
 $('bCal').onclick=()=>{
   if(state!=='live'||S.mode==='son')return;
@@ -500,7 +547,7 @@ function update(now,dt){
   if(state!=='live')return -1;
   if(cal&&cal.step==='sample'&&now-cal.t>1600){finishCal(now);refresh()}
   if(cal&&((cal.step==='done'&&now-cal.t>4500)||(cal.step==='wait'&&now-cal.t>60000))){cal=null;refresh()}
-  if(S.mode==='son'){if(sonar)sonarRead(now);return -1}
+  if(S.mode==='son'){if(sonar&&now-sonar.stepAt>=SON.step){sonar.stepAt=now;sonarStep(now)}return -1}
   if(S.mode!=='hb')return -1;
   if(now-pulseAt>=period){
     pulseAt=now;pulseHits=0;prevR=0;ping();led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),110);
@@ -601,34 +648,54 @@ function drawIR(now,fs,pad){
   ctx.shadowBlur=0;
 }
 function drawSonar(now,fs,pad){
-  const s=sonar, cx=W/2, cy=H*.43, R=Math.min(W,H)*.29, col=a=>`rgba(110,230,255,${a})`;
+  const s=sonar, col=a=>`rgba(110,230,255,${a})`;
   ctx.fillStyle='#01080b';ctx.fillRect(0,0,W,H);
-  const k=s?clamp(s.lvl/18,0,1):0;
-  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,col(.08+.35*k));g.addColorStop(1,col(.02));
+  const cx=W/2, cy=H*.42, R=Math.min(W*.42,H*.31), toP=r=>r/SON.maxR*R, at=(rel,r)=>[cx+Math.sin(rel)*toP(r),cy-Math.cos(rel)*toP(r)];
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,col(.1));g.addColorStop(1,col(.02));
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.fill();
-  ctx.lineWidth=dpr;ctx.strokeStyle=col(.25);
-  for(let i=1;i<=3;i++){ctx.beginPath();ctx.arc(cx,cy,R*i/3,0,TAU);ctx.stroke()}
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  if(vw){const v=view(vw,vh),hv=Math.atan(v.sw/2/focal(vw,vh));   // where the camera can confirm a direction
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,R,-PI/2-hv,-PI/2+hv);ctx.closePath();ctx.fillStyle=col(.07);ctx.fill()}
+  ctx.lineWidth=dpr;ctx.strokeStyle=col(.22);
+  for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(cx,cy,R*i/4,0,TAU);ctx.stroke()}
   ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
-  if(s&&s.st!=='noecho')for(let i=0;i<3;i++){const ph=(now/1300+i/3)%1;           // outgoing tone, drawn as rings
-    ctx.strokeStyle=col((1-ph)*(.12+.8*k));ctx.lineWidth=(1.5+3*k)*dpr;ctx.beginPath();ctx.arc(cx,cy,ph*R,0,TAU);ctx.stroke()}
-  if(s&&s.st==='motion'&&Math.abs(s.dir)>2){       // chevrons: inward = approaching, outward = moving away
-    const inward=s.dir>0;ctx.strokeStyle=col(.95);ctx.lineWidth=2.5*dpr;
-    for(let q=0;q<4;q++){const a=q*PI/2+PI/4,r1=R*.62,r2=R*.82,c=R*.08,ra=inward?r1:r2,rb=inward?r2:r1;
-      const tx=cx+Math.cos(a)*ra,ty=cy+Math.sin(a)*ra,bx=cx+Math.cos(a)*rb,by=cy+Math.sin(a)*rb,px=-Math.sin(a)*c,py=Math.cos(a)*c;
-      ctx.beginPath();ctx.moveTo(bx+px,by+py);ctx.lineTo(tx,ty);ctx.lineTo(bx-px,by-py);ctx.stroke()}}
-  ctx.fillStyle=col(.95);ctx.beginPath();ctx.arc(cx,cy,4*dpr,0,TAU);ctx.fill();
-  const gx=pad,gy=H*.79,gw=W-pad*2,gh=H*.1;          // motion history, last 12 s
+  for(const i of [2,4]){const [x,y]=at(PI*.75,i);label(i+'m',x+fs*.3,y+fs*.3,'left',1,col(.45))}
+  if(s&&s.st!=='noecho')for(let i=0;i<3;i++){const ph=(now/1300+i/3)%1;   // outgoing chirps
+    ctx.strokeStyle=col((1-ph)*.18);ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(cx,cy,ph*R,0,TAU);ctx.stroke()}
+  for(const c of contacts){if(now-c.seen>3000)continue;const d=Math.hypot(c.x,c.y);if(d>SON.maxR)continue;   // what the camera has seen
+    const [x,y]=at(angDiff(Math.atan2(c.x,c.y),heading),d),q=4*dpr;ctx.strokeStyle=col(.35);ctx.lineWidth=dpr;ctx.strokeRect(x-q,y-q,q*2,q*2)}
+  let lead=null;
+  if(s)for(const t of s.tracks){
+    if(now-t.seen>600)continue;
+    const al=clamp((t.snr-1)/5,.4,1), c=camMatch(t,now), arrow=t.v<-.15?-1:t.v>.15?1:0;
+    if(!lead)lead={t,c};
+    if(c){                                           // direction confirmed by the camera: a real blip
+      const rel=angDiff(Math.atan2(c.x,c.y),heading),[x,y]=at(rel,t.r),bg=ctx.createRadialGradient(x,y,0,x,y,16*dpr);
+      bg.addColorStop(0,col(.85*al));bg.addColorStop(1,col(0));ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y,16*dpr,0,TAU);ctx.fill();
+      ctx.fillStyle=`rgba(235,252,255,${al})`;ctx.beginPath();ctx.arc(x,y,4.5*dpr,0,TAU);ctx.fill();
+      label(t.r.toFixed(1)+'M',x+fs*.7,y-fs*.7,'left',1,col(.95));
+      if(arrow){const ux=(x-cx)/Math.max(1,Math.hypot(x-cx,y-cy)),uy=(y-cy)/Math.max(1,Math.hypot(x-cx,y-cy)),ax=x+ux*arrow*14*dpr,ay=y+uy*arrow*14*dpr;
+        ctx.strokeStyle=col(.95);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(x+ux*arrow*6*dpr,y+uy*arrow*6*dpr);ctx.lineTo(ax,ay);ctx.stroke()}
+    }else{                                           // range only: a ring, direction unknown
+      ctx.setLineDash([7*dpr,6*dpr]);ctx.strokeStyle=col(al);ctx.lineWidth=(2.5+2*Math.sin(now/180))*dpr;
+      ctx.beginPath();ctx.arc(cx,cy,toP(t.r),0,TAU);ctx.stroke();ctx.setLineDash([]);
+      const [x,y]=at(PI*.25,t.r);label(t.r.toFixed(1)+'M ?',x+fs*.4,y-fs*.4,'left',1,col(.95));
+      if(arrow){ctx.fillStyle=col(.95);for(const a of [0,PI/2,PI,PI*1.5]){const r0=toP(t.r)+arrow*10*dpr,r1=toP(t.r)-arrow*2*dpr,px=cx+Math.sin(a)*r0,py=cy-Math.cos(a)*r0,qx=cx+Math.sin(a)*r1,qy=cy-Math.cos(a)*r1,nx=Math.cos(a)*5*dpr,ny=Math.sin(a)*5*dpr;
+        ctx.beginPath();ctx.moveTo(qx,qy);ctx.lineTo(px+nx,py+ny);ctx.lineTo(px-nx,py-ny);ctx.closePath();ctx.fill()}}
+    }
+  }
+  ctx.fillStyle=col(.95);ctx.beginPath();ctx.moveTo(cx,cy-8*dpr);ctx.lineTo(cx-5*dpr,cy+4*dpr);ctx.lineTo(cx+5*dpr,cy+4*dpr);ctx.closePath();ctx.fill();
+  const gx=pad,gy=H*.79,gw=W-pad*2,gh=H*.1;          // range over the last 12 s
   ctx.strokeStyle=col(.35);ctx.lineWidth=dpr;ctx.strokeRect(gx,gy,gw,gh);
-  const ty=gy+gh-clamp(SENS[S.sens].t/24,0,1)*gh;ctx.setLineDash([4*dpr,4*dpr]);ctx.beginPath();ctx.moveTo(gx,ty);ctx.lineTo(gx+gw,ty);ctx.stroke();ctx.setLineDash([]);
-  if(s&&s.hist.length>1){ctx.strokeStyle=col(.95);ctx.lineWidth=1.5*dpr;ctx.beginPath();
-    s.hist.forEach((v,i)=>{const x=gx+gw*(i+240-s.hist.length)/239,y=gy+gh-clamp(v/24,0,1)*gh;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
-  label('SONAR 19.5 kHz',pad,pad+fs*.6,'left',1,col(.95));
+  if(s)for(const h of s.hist){const x=gx+gw*(1-(now-h.t)/12000);for(const d of h.d){const y=gy+gh-clamp(d.r/SON.maxR,0,1)*gh;ctx.fillStyle=col(clamp(d.v/8,.3,1));ctx.fillRect(x-1.5*dpr,y-1.5*dpr,3*dpr,3*dpr)}}
+  label('4m',gx+gw-fs*.2,gy+fs*.55,'right',1,col(.4));label('0',gx+gw-fs*.2,gy+gh-fs*.5,'right',1,col(.4));
+  label('SONAR 17–20 kHz',pad,pad+fs*.6,'left',1,col(.95));
   label('SENS '+SENS[S.sens].k,pad,pad+fs*2,'left',1,col(.55));
   label('SOUND '+(s&&s.st!=='cal'?'+'+s.voice.toFixed(0)+' dB':'--'),W-pad,pad+fs*.6,'right',1,col(s&&s.voice>10?.95:.55));
   const st=!s?(sonarMsg||'STARTING'):s.st==='cal'?'LEARNING THE ROOM · STAY STILL':s.st==='noecho'?'NO ECHO · TURN VOLUME UP':s.st==='move'?'HOLD THE PHONE STILL'
-    :s.st==='motion'?`MOTION ${s.lvl.toFixed(0)} dB${s.dir>2?' · APPROACHING':s.dir<-2?' · MOVING AWAY':''}`:'NO MOTION';
-  label(st,W/2,cy+R+fs*1.5,'center',1,col(s&&s.st==='motion'&&Math.floor(now/250)%2?1:.8));
-  label('~1–3 M · ALL AROUND · NO DIRECTION',W/2,H-pad-fs*.4,'center',1,col(.45));
+    :lead?`MOTION ${lead.t.r.toFixed(1)} M${lead.t.v<-.15?' · APPROACHING':lead.t.v>.15?' · MOVING AWAY':''}`:'NO MOTION';
+  label(st,W/2,cy+R+fs*1.3,'center',1,col(lead&&Math.floor(now/250)%2?1:.8));
+  label(lead?(lead.c?'DIRECTION: CAMERA CONFIRMED':'RING = DIRECTION UNKNOWN'):'0.3–4 M · ALL AROUND',W/2,H-pad-fs*.4,'center',1,col(.5));
 }
 function drawCal(now,fs){
   const lines=cal.step==='wait'?['CALIBRATE',`STAND SOMEONE ${cal.d} M AWAY`,'WHOLE BODY IN VIEW','THEN PRESS CAL']:cal.step==='sample'?['MEASURING','HOLD STILL']:cal.msg;
