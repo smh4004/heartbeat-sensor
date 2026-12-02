@@ -14,25 +14,26 @@
 <title>Heartbeat Sensor</title>
 <style>
 /* VOICE: tactical gadget, terse, military hardware
-   IDEA: a rugged handheld heartbeat scanner with a thermal mode, held out in front of you
-   PICTURE: the device itself; phosphor cone radar, or a thermal image with target brackets
-   COLOUR and TYPE: olive-black polymer body, phosphor green, one status LED; monospace stencil labels
-   LAYOUT: device centred and sized to the phone screen, one hint line below */
+   IDEA: a rugged handheld scanner with three heads: heartbeat radar, thermal sight, acoustic sonar
+   PICTURE: the device itself; phosphor cone radar, thermal image with brackets, or a sonar scope
+   COLOUR and TYPE: olive-black polymer body, phosphor green / thermal orange / sonar cyan; monospace stencil labels
+   LAYOUT: device centred and sized to the phone screen, two button rows, one hint line below */
 :root{color-scheme:dark;--g:#7dff9a}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var(--g);font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
-.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(26px,calc(env(safe-area-inset-top) + 18px)) 12px max(12px,env(safe-area-inset-bottom))}
-.device{position:relative;width:min(94vw,430px,calc((100dvh - 120px) * .66));border-radius:26px 26px 44px 44px;background:linear-gradient(160deg,#3d4338,#262a22 38%,#181b16);box-shadow:inset 0 2px 0 #5d6455,inset 0 -8px 14px #0009,inset 2px 0 0 #4a5043,0 24px 50px #000d;padding:16px 16px 16px}
+.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(24px,calc(env(safe-area-inset-top) + 16px)) 10px max(10px,env(safe-area-inset-bottom))}
+.device{position:relative;width:min(95vw,430px,calc((100dvh - 150px) * .63));border-radius:26px 26px 44px 44px;background:linear-gradient(160deg,#3d4338,#262a22 38%,#181b16);box-shadow:inset 0 2px 0 #5d6455,inset 0 -8px 14px #0009,inset 2px 0 0 #4a5043,0 24px 50px #000d;padding:16px 14px 14px}
 .device::before{content:"";position:absolute;top:-16px;right:42px;width:40px;height:20px;border-radius:8px 8px 0 0;background:linear-gradient(#3a4035,#22261f);box-shadow:inset 0 2px 0 #59604f}
 .device::after{content:"";position:absolute;top:-24px;right:56px;width:12px;height:10px;border-radius:3px 3px 0 0;background:#1a1d17}
 .screw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7b8270,#2a2e26 70%);box-shadow:0 1px 0 #0008}
 .screw::after{content:"";position:absolute;left:1px;right:1px;top:4px;height:1px;background:#15170f;transform:rotate(35deg)}
 .s1{top:10px;left:10px}.s2{top:10px;right:10px}.s3{bottom:14px;left:14px}.s4{bottom:14px;right:14px}
-.top{display:flex;justify-content:space-between;align-items:center;margin:0 8px 10px;font-size:11px;color:#9aa58e;letter-spacing:.08em}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 10px 10px;font-size:11px;color:#9aa58e;letter-spacing:.08em}
 .led{width:9px;height:9px;border-radius:50%;background:#3a0b0b;box-shadow:inset 0 1px 1px #000;transition:background .25s,box-shadow .25s}
 .led.on{background:#2fcf5a;box-shadow:0 0 6px #2fcf5a}
 .led.ir{background:#ff6a1a;box-shadow:0 0 7px #ff6a1a}
+.led.son{background:#4fd8ff;box-shadow:0 0 7px #4fd8ff}
 .led.err{background:#ff9f0a;box-shadow:0 0 8px #ff9f0a}
 .led.flash{background:#ff3b30;box-shadow:0 0 10px #ff3b30;transition:none}
 .bezel{background:#0b0d0a;border-radius:16px;padding:9px;box-shadow:inset 0 3px 8px #000,0 1px 0 #5d6455}
@@ -40,16 +41,19 @@ body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var
 .screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6))}
 .screen::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(135deg,rgba(255,255,255,.08),transparent 38%)}
-.btns{display:grid;grid-template-columns:1.1fr .9fr 1.2fr 1fr 1fr;gap:7px;margin:14px 2px 12px}
-.btn{height:46px;border-radius:10px;border:0;background:linear-gradient(#30352b,#1b1e18);box-shadow:inset 0 1px 0 #4f5646,0 3px 0 #0a0b09,0 5px 9px #0009;color:#9aa58e;font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.btns{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px;margin:13px 2px 11px}
+.btns .q{grid-column:span 3}.btns .t{grid-column:span 4}
+.btn{height:44px;border-radius:10px;border:0;background:linear-gradient(#30352b,#1b1e18);box-shadow:inset 0 1px 0 #4f5646,0 3px 0 #0a0b09,0 5px 9px #0009;color:#9aa58e;font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
 .btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #4f5646,0 1px 0 #0a0b09}
 .btn:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 .btn.lit{color:var(--g);text-shadow:0 0 6px var(--g)}
 .btn.hot{color:#ff8a3d;text-shadow:0 0 6px #ff6a1a}
+.btn.cold{color:#6ee6ff;text-shadow:0 0 6px #4fd8ff}
+.btn.dim{opacity:.45}
 .btn .val{font-size:10px;opacity:.85}
-.grip{height:clamp(30px,5dvh,64px);border-radius:12px 12px 30px 30px;background:repeating-linear-gradient(0deg,#1b1e18 0 5px,#2b3026 5px 7px);box-shadow:inset 0 3px 6px #000a;display:flex;align-items:center;justify-content:center}
-.grille{width:70px;height:20px;background:radial-gradient(circle,#050605 1.6px,transparent 2px) 0 0/9px 9px}
-.plate{font-size:10px;color:#7f8a73;letter-spacing:.12em;text-align:center;margin-top:8px}
+.grip{height:clamp(22px,3.5dvh,56px);border-radius:12px 12px 30px 30px;background:repeating-linear-gradient(0deg,#1b1e18 0 5px,#2b3026 5px 7px);box-shadow:inset 0 3px 6px #000a;display:flex;align-items:center;justify-content:center}
+.grille{width:70px;height:16px;background:radial-gradient(circle,#050605 1.6px,transparent 2px) 0 0/9px 9px}
+.plate{font-size:10px;color:#7f8a73;letter-spacing:.1em;text-align:center;margin-top:8px}
 .hint{font-size:13px;color:#8fa08a;text-align:center;max-width:430px;line-height:1.45}
 .hint b{color:var(--g);font-weight:400}
 .hint a{color:var(--g)}
@@ -64,29 +68,33 @@ body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var
     <div class="top"><span id="title">PULSE SENSOR</span><span class="led" id="led"></span></div>
     <div class="bezel"><div class="screen" id="scr"><canvas id="cv"></canvas></div></div>
     <div class="btns">
-      <button class="btn" id="bPwr" aria-label="Power">PWR</button>
-      <button class="btn" id="bIr" aria-label="Infrared mode">IR</button>
-      <button class="btn" id="bCtx" aria-label="Range or palette"></button>
-      <button class="btn" id="bCam" aria-label="Camera inset or target brackets"></button>
-      <button class="btn" id="bSnd" aria-label="Toggle sound">SND</button>
+      <button class="btn q" id="bPwr" aria-label="Power">PWR</button>
+      <button class="btn q" id="bMode" aria-label="Switch mode"></button>
+      <button class="btn q" id="bCtx" aria-label="Range, palette or sensitivity"></button>
+      <button class="btn q" id="bZoom" aria-label="Zoom"></button>
+      <button class="btn t" id="bCam" aria-label="Camera inset, target brackets or re-zero"></button>
+      <button class="btn t" id="bCal" aria-label="Calibrate distance">CAL</button>
+      <button class="btn t" id="bSnd" aria-label="Toggle sound">SND</button>
     </div>
     <div class="grip"><div class="grille"></div></div>
-    <div class="plate">MK.III · CAMERA + GYRO · CONE 120° · IR</div>
+    <div class="plate">MK.IV · CAMERA · GYRO · IR · SONAR</div>
   </div>
-  <p class="hint" id="hint">Press <b>PWR</b>, allow camera and motion, then hold the phone upright and sweep the back camera around. <b>IR</b> switches to thermal vision.</p>
+  <p class="hint" id="hint">Press <b>PWR</b>, allow camera and motion, then hold the phone upright and sweep the back camera around. <b>MODE</b> switches between heartbeat radar, thermal and sonar.</p>
 </div>
 <video id="vid" playsinline muted autoplay></video>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
 {
-const PI=Math.PI, TAU=PI*2, HALF=PI/3;            // 120° display cone
-const SWEEP=1100, BLIP_MS=2200, LIVE_MS=1200;
-const RANGES=[5,10,20];
+const PI=Math.PI, TAU=PI*2, HALF=PI/3, D2R=PI/180;   // 120° display cone
+const SWEEP=1100, BLIP_MS=2200, LIVE_MS=1200, MEMORY=8000, LEFT_VIEW=1500;
+const RANGES=[5,10,20,40];
 // typical [height, width] in metres for distance-from-size; width 0 = height only
 const LIVING={person:[1.7,.48],cat:[.3,0],dog:[.6,0],bird:[.2,0],horse:[1.6,0],sheep:[.8,0],cow:[1.4,0],elephant:[3,0],bear:[1.2,0],zebra:[1.4,0],giraffe:[4.5,0]};
-const LONG_FOV=66*PI/180;                          // phone main camera, across the image's long side
-const MEMORY=8000, LEFT_VIEW=1500;
+const LENS={wide:66,tele:24};                       // degrees across the image's long side: main camera, 3× telephoto
+const MODES=['hb','ir','son'], MODE_K={hb:'HB',ir:'IR',son:'SON'};
+const SENS=[{k:'LOW',t:9},{k:'MED',t:6},{k:'HIGH',t:3.5}];
+const F0=19500;                                     // sonar carrier, Hz
 const LIVE='https://smh4004.github.io/heartbeat-sensor/';
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
 const SEG_MODEL='https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite';
@@ -97,15 +105,16 @@ const PALS=[{k:'WHT',n:'WHITE HOT',s:[[0,[0,0,0]],[1,[255,255,255]]]},
 
 const $=id=>document.getElementById(id);
 const cv=$('cv'), ctx=cv.getContext('2d'), scr=$('scr'), led=$('led'), hint=$('hint'), vid=$('vid');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let dpr=1, W=0, H=0;
 let state='off', gen=0, bootLines=[], errLines=[];
-let S={rIdx:1,sound:true,cam:true,tgt:true,pal:0,ir:false};
-try{Object.assign(S,JSON.parse(localStorage.getItem('hbs')||'{}'))}catch(e){}
+let S={rIdx:1,sound:true,cam:true,tgt:true,pal:0,mode:'hb',zoom:0,k:{wide:1,tele:1},camH:1.4,sens:1};
+try{const o=JSON.parse(localStorage.getItem('hbs')||'{}');if(o.ir&&!o.mode)o.mode='ir';delete o.ir;Object.assign(S,o);S.k=Object.assign({wide:1,tele:1},S.k);if(!MODES.includes(S.mode))S.mode='hb'}catch(e){}
 const save=()=>{try{localStorage.setItem('hbs',JSON.stringify(S))}catch(e){}};
 let range=RANGES[S.rIdx]||10;
-let model=null, modelP=null, stream=null, wake=null;
-let rawHead=0, heading=0, oriSrc='', lastOri=0, iosOff=null, oriAsked=false;
-let contacts=[], blips=[], dets=[], detAt=0, nextId=1, lastN=0;
+let model=null, modelP=null, stream=null, wake=null, camToken=0, lenses={wide:null,tele:null}, curLens='wide';
+let rawHead=0, rawPitch=null, heading=0, oriSrc='', lastOri=0, iosOff=null, oriAsked=false, headRate=0, lastRaw=0;
+let contacts=[], blips=[], dets=[], detAt=0, nextId=1, lastN=0, tileI=0, tileDets=[], cal=null;
 let pulseAt=0, period=2400, pulseHits=0, prevR=0, lastT=performance.now();
 let ac=null;
 
@@ -113,6 +122,7 @@ function resize(){dpr=Math.min(window.devicePixelRatio||1,2.5);W=cv.width=Math.r
 const ro=new ResizeObserver(resize); ro.observe(scr);
 function angDiff(a,b){let d=(a-b)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;return d}
 function project(x,y){const s=Math.sin(heading),c=Math.cos(heading);return{f:x*s+y*c,r:x*c-y*s}}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const say=t=>{hint.innerHTML=t};
 
 /* ---------- audio ---------- */
@@ -126,18 +136,19 @@ function tick(){if(!S.sound||!ac)return;tone(950,900,.02,ac.currentTime,.03,'squ
 function lock(){if(!S.sound||!ac)return;const t=ac.currentTime;tone(1200,1250,.05,t,.06,'square');tone(1800,1850,.05,t+.08,.08,'square')}
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
-/* ---------- orientation: which way the back camera points ---------- */
+/* ---------- orientation: which way the back camera points, and how far it tilts ---------- */
 function onOri(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
   const ios=typeof e.webkitCompassHeading==='number'&&!isNaN(e.webkitCompassHeading);
   const abs=e.type==='deviceorientationabsolute'||e.absolute===true;
   if(oriSrc==='abs'&&!abs)return;
   oriSrc=abs?'abs':ios?'ios':'rel';
-  const r=PI/180,ca=Math.cos(e.alpha*r),sa=Math.sin(e.alpha*r),cb=Math.cos(e.beta*r),sb=Math.sin(e.beta*r),cg=Math.cos(e.gamma*r),sg=Math.sin(e.gamma*r);
+  const ca=Math.cos(e.alpha*D2R),sa=Math.sin(e.alpha*D2R),cb=Math.cos(e.beta*D2R),sb=Math.sin(e.beta*D2R),cg=Math.cos(e.gamma*D2R),sg=Math.sin(e.gamma*D2R);
   let ex=-(ca*sg+sa*sb*cg), ny=-(sa*sg-ca*sb*cg);     // device -Z (out of the back) in the earth frame
+  rawPitch=Math.asin(clamp(-cb*cg,-1,1));             // camera axis above (+) or below (-) the horizon
   if(Math.hypot(ex,ny)<.3){ex=-sa*cb;ny=ca*cb}         // lying flat: use where the top points
   rawHead=Math.atan2(ex,ny);
-  if(ios){const off=angDiff(e.webkitCompassHeading*r,rawHead);iosOff=iosOff==null?off:iosOff+angDiff(off,iosOff)*.03}
+  if(ios){const off=angDiff(e.webkitCompassHeading*D2R,rawHead);iosOff=iosOff==null?off:iosOff+angDiff(off,iosOff)*.03}
   lastOri=performance.now();
 }
 function askOrientation(){
@@ -147,7 +158,31 @@ function askOrientation(){
       DeviceOrientationEvent.requestPermission().then(s=>{if(s==='granted')add()}).catch(()=>{})}else add()}catch(e){}
 }
 const gyroLive=()=>performance.now()-lastOri<1500;
-const northOff=()=>oriSrc==='abs'?0:oriSrc==='ios'&&iosOff!=null?iosOff:null;   // raw frame -> true north
+const northOff=()=>oriSrc==='abs'?0:oriSrc==='ios'&&iosOff!=null?iosOff:null;
+
+/* ---------- camera + lenses ---------- */
+const zoomList=()=>lenses.tele?[{l:'wide',c:1,n:'1×'},{l:'tele',c:1,n:'3×'},{l:'tele',c:2,n:'6×'}]:[{l:'wide',c:1,n:'1×'},{l:'wide',c:2,n:'2×'},{l:'wide',c:3,n:'3×'}];
+const zoomNow=()=>{const L=zoomList();if(S.zoom>=L.length)S.zoom=0;return L[S.zoom]};
+function view(vw,vh){const c=zoomNow().c,sw=vw/c,sh=vh/c;return{sx:(vw-sw)/2,sy:(vh-sh)/2,sw,sh}}
+const focalBase=(vw,vh)=>Math.max(vw,vh)/2/Math.tan(LENS[curLens]*D2R/2);
+const focal=(vw,vh)=>focalBase(vw,vh)*(S.k[curLens]||1);
+function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+async function findLenses(){
+  try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.label);
+    lenses.tele=ds.find(d=>/tele/i.test(d.label))||null;
+    lenses.wide=ds.find(d=>/^back camera$/i.test(d.label.trim()))||ds.find(d=>/back|rear/i.test(d.label)&&!/ultra|tele|dual|triple|front/i.test(d.label))||null}catch(e){}
+}
+async function openCam(lens,g){
+  const tok=++camToken; stopStream();               // iOS allows one camera at a time
+  const dev=lenses[lens], v={width:{ideal:1280},height:{ideal:720}};
+  if(dev)v.deviceId={exact:dev.deviceId};else v.facingMode={ideal:'environment'};
+  const s=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+  if(g!==gen||tok!==camToken){s.getTracks().forEach(t=>t.stop());return false}
+  stream=s; curLens=dev?lens:'wide';
+  s.getVideoTracks()[0].addEventListener('ended',()=>{if(tok===camToken&&g===gen&&state==='live')openCam(zoomNow().l,g).catch(()=>fail(['CAMERA STOPPED','PRESS PWR'],g))});
+  vid.srcObject=s; try{await vid.play()}catch(e){}
+  return true;
+}
 
 /* ---------- detector ---------- */
 function loadModel(){
@@ -163,23 +198,41 @@ function loadModel(){
   return modelP;
 }
 loadModel().then(m=>{model=m}).catch(()=>{});
-const camF=(vw,vh)=>Math.max(vw,vh)/2/Math.tan(LONG_FOV/2);
-
-function ingest(preds,vw,vh,h0){
-  const now=performance.now(), f=camF(vw,vh);
+const work=document.createElement('canvas'), wctx=work.getContext('2d');
+async function detectRegion(sx,sy,sw,sh){            // run the detector on part of the frame, boxes back in frame pixels
+  const sc=Math.min(1,480/Math.max(sw,sh)); work.width=Math.max(1,Math.round(sw*sc)); work.height=Math.max(1,Math.round(sh*sc));
+  wctx.drawImage(vid,sx,sy,sw,sh,0,0,work.width,work.height);
+  const p=await model.detect(work,12,.5);
+  return p.map(q=>({cls:q.class,x:sx+q.bbox[0]/sc,y:sy+q.bbox[1]/sc,w:q.bbox[2]/sc,h:q.bbox[3]/sc}));
+}
+function overlap(a,b){const ix=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),iy=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));return ix*iy/Math.max(1,Math.min(a.w*a.h,b.w*b.h))}
+function distanceOf(b,vw,vh,f,pitch){
+  const sz=LIVING[b.cls];
+  let d=sz[0]*f/Math.max(b.h,1);
+  if(sz[1])d=Math.min(d,sz[1]*f/Math.max(b.w,1));    // cut-off bodies: shoulders give a better estimate
+  if(pitch!=null&&vh>vw&&b.cls!=='bird'&&b.y+b.h<vh*.97){   // feet on the floor + phone tilt
+    const below=-pitch+Math.atan((b.y+b.h-vh/2)/f);
+    if(below>4*D2R){const dg=S.camH/Math.tan(below);
+      if(dg>d/2&&dg<d*2){const w=Math.min(1,(below/D2R-4)/10)*.7;d=d*(1-w)+dg*w}}
+  }
+  return clamp(d,.3,80);
+}
+function ingest(boxes,vw,vh,h0,p0){
+  const now=performance.now(), f=focal(vw,vh), v=view(vw,vh);
   const nd=[], seen=[];
-  for(const p of preds){
-    const sz=LIVING[p.class]; if(!sz)continue;
-    const [x,y,w,h]=p.bbox;
-    let d=sz[0]*f/Math.max(h,1);
-    if(sz[1])d=Math.min(d,sz[1]*f/Math.max(w,1));   // cut-off bodies: shoulders give a better estimate
-    d=Math.max(.3,Math.min(d,60));
-    nd.push({x:x/vw,y:y/vh,w:w/vw,h:h/vh,cls:p.class,d});
-    const b=h0+Math.atan((x+w/2-vw/2)/f);
-    seen.push({c:p.class,d,x:Math.sin(b)*d,y:Math.cos(b)*d});
+  for(const b of boxes){
+    if(!LIVING[b.cls])continue;
+    const d=distanceOf(b,vw,vh,f,p0);
+    nd.push({x:b.x/vw,y:b.y/vh,w:b.w/vw,h:b.h/vh,cls:b.cls,d});
+    const br=h0+Math.atan((b.x+b.w/2-vw/2)/f);
+    seen.push({c:b.cls,d,x:Math.sin(br)*d,y:Math.cos(br)*d});
+  }
+  if(cal&&cal.step==='sample'){                       // calibration: biggest whole person in view
+    const p=boxes.filter(b=>b.cls==='person'&&b.y>vh*.01&&b.y+b.h<vh*.97).sort((a,b)=>b.h-a.h)[0];
+    if(p)cal.samples.push({h:p.h,feet:p.y+p.h,pitch:p0,vw,vh,fb:focalBase(vw,vh)});
   }
   dets=nd; detAt=now;
-  if(S.ir&&state==='live'&&nd.length>lastN){lock();buzz(25)} lastN=nd.length;
+  if(S.mode==='ir'&&state==='live'&&nd.length>lastN){lock();buzz(25)} lastN=nd.length;
   const used=new Set();
   for(const s of seen){
     let best=null,bd=Infinity;
@@ -191,7 +244,7 @@ function ingest(preds,vw,vh,h0){
     if(best){best.x+=(s.x-best.x)*.55;best.y+=(s.y-best.y)*.55;best.seen=now;best.cls=s.c;used.add(best)}
     else{const c={id:nextId++,cls:s.c,x:s.x,y:s.y,seen:now};contacts.push(c);used.add(c)}
   }
-  const halfView=Math.atan((vw/2)/f);
+  const halfView=Math.atan((v.sw/2)/f);
   contacts=contacts.filter(c=>{
     const age=now-c.seen; if(age>MEMORY)return false;
     const inView=Math.abs(angDiff(Math.atan2(c.x,c.y),h0))<halfView*.85;
@@ -201,11 +254,36 @@ function ingest(preds,vw,vh,h0){
 async function detectLoop(g){
   while(state==='live'&&g===gen){
     if(model&&vid.readyState>=2&&vid.videoWidth){
-      const h0=rawHead;
-      try{const preds=await model.detect(vid,12,.5);if(g!==gen)break;ingest(preds,vid.videoWidth,vid.videoHeight,h0)}catch(e){}
+      const vw=vid.videoWidth,vh=vid.videoHeight,v=view(vw,vh),h0=rawHead,p0=gyroLive()?rawPitch:null;
+      try{
+        const boxes=await detectRegion(v.sx,v.sy,v.sw,v.sh);
+        if(g!==gen)break;
+        if(S.mode==='hb'){                            // fine scan: one overlapping quarter per pass, for far-off people
+          const now=performance.now(),q=tileI++%4,tw=v.sw*.58,th=v.sh*.58;
+          const tb=await detectRegion(v.sx+(q%2)*(v.sw-tw),v.sy+(q>>1)*(v.sh-th),tw,th);
+          if(g!==gen)break;
+          tileDets=tileDets.filter(t=>now-t.t<900).concat(tb.map(b=>Object.assign(b,{t:now})));
+          for(const t of tileDets)if(!boxes.some(b=>overlap(b,t)>.3))boxes.push(t);
+        }
+        ingest(boxes,vw,vh,h0,p0);
+      }catch(e){}
     }
-    await new Promise(r=>setTimeout(r,S.ir?150:40));  // leave GPU time for the thermal core in IR
+    await sleep(S.mode==='hb'?20:S.mode==='ir'?150:300);
   }
+}
+
+/* ---------- calibration ---------- */
+function finishCal(now){
+  const sm=cal.samples; cal.step='done'; cal.t=now;
+  if(sm.length<3){cal.msg=['CAL FAILED','NO WHOLE PERSON IN VIEW','PRESS CAL TO RETRY'];tick();return}
+  const med=a=>{a=a.slice().sort((x,y)=>x-y);return a[a.length>>1]};
+  const fTrue=cal.d*med(sm.map(s=>s.h))/1.7;
+  S.k[cal.lens]=clamp(fTrue/sm[0].fb,.6,1.6);
+  const hs=sm.filter(s=>s.pitch!=null&&s.vh>s.vw).map(s=>cal.d*Math.tan(-s.pitch+Math.atan((s.feet-s.vh/2)/fTrue)));
+  if(hs.length>=3){const h=med(hs);if(h>.7&&h<2.2)S.camH=h}
+  save();
+  const fov=2*Math.atan(Math.max(sm[0].vw,sm[0].vh)/2/(sm[0].fb*S.k[cal.lens]))/D2R;
+  cal.msg=['CAL OK',`${cal.lens==='tele'?'TELE':'MAIN'} LENS ${fov.toFixed(0)}°`,`HELD AT ${S.camH.toFixed(2)} M`];lock();
 }
 
 /* ---------- infrared: segmentation makes living things glow ---------- */
@@ -223,13 +301,14 @@ function loadSeg(){
   segP.then(s=>{seg=s;segState='ok';heatIdx=new Float32Array(256);(s.getLabels()||[]).forEach((l,i)=>{heatIdx[i]=HEAT[String(l).toLowerCase().replace(/[^a-z]/g,'')]||0})})
       .catch(()=>{segState='fail';segP=null});
 }
-let TW=0,TH=0,tcv=document.createElement('canvas'),tctx=null,lum,hot,segHeat,boxHeat,glow,tmp,T,img,lut=null,lutPal=-1;
+let TW=0,TH=0,tcv=document.createElement('canvas'),tctx=null,lum,hot,segHeat,boxHeat,glow,tmp,T,img,lut=null,lutPal=-1,tv=null;
 function buildLut(){const st=PALS[S.pal].s,L=new Uint8ClampedArray(768);
   for(let k=0;k<256;k++){const t=k/255;let j=0;while(j<st.length-2&&t>st[j+1][0])j++;const [t0,c0]=st[j],[t1,c1]=st[j+1],u=(t-t0)/(t1-t0);for(let c=0;c<3;c++)L[k*3+c]=c0[c]+(c1[c]-c0[c])*u}
   lut=L;lutPal=S.pal}
 function buffers(){
   const vw=vid.videoWidth,vh=vid.videoHeight; if(!vw)return false;
-  const tw=vw>=vh?160:Math.round(160*vw/vh), th=vw>=vh?Math.round(160*vh/vw):160;
+  tv=view(vw,vh);
+  const tw=tv.sw>=tv.sh?160:Math.round(160*tv.sw/tv.sh), th=tv.sw>=tv.sh?Math.round(160*tv.sh/tv.sw):160;
   if(tw!==TW||th!==TH){TW=tw;TH=th;tcv.width=TW;tcv.height=TH;tctx=tcv.getContext('2d',{willReadFrequently:true});
     const n=TW*TH;[lum,hot,segHeat,boxHeat,glow,tmp,T]=[0,0,0,0,0,0,0].map(()=>new Float32Array(n));img=tctx.createImageData(TW,TH)}
   if(lutPal!==S.pal)buildLut();
@@ -245,28 +324,31 @@ function blur(src,dst,w,h,r){                        // separable box blur
 function runSeg(now){
   if(!seg||now-segAt<70)return; segAt=now;
   const ts=Math.max(now,segTs+1); segTs=ts;
+  const vw=vid.videoWidth,vh=vid.videoHeight,v=tv;
   try{seg.segmentForVideo(vid,ts,res=>{
     const m=res.categoryMask; if(!m)return;
     const a=m.getAsUint8Array(),mw=m.width,mh=m.height;
-    for(let y=0;y<TH;y++){const my=Math.min(mh-1,((y+.5)*mh/TH)|0)*mw;
-      for(let x=0;x<TW;x++)segHeat[y*TW+x]=heatIdx[a[my+Math.min(mw-1,((x+.5)*mw/TW)|0)]]}
+    for(let y=0;y<TH;y++){const my=Math.min(mh-1,((v.sy+(y+.5)*v.sh/TH)/vh*mh)|0)*mw;
+      for(let x=0;x<TW;x++)segHeat[y*TW+x]=heatIdx[a[my+Math.min(mw-1,((v.sx+(x+.5)*v.sw/TW)/vw*mw)|0)]]}
     segSeen=now;
   })}catch(e){}
 }
 function thermal(now){
   if(!buffers())return false;
-  tctx.drawImage(vid,0,0,TW,TH);
+  const vw=vid.videoWidth,vh=vid.videoHeight,v=tv;
+  tctx.drawImage(vid,v.sx,v.sy,v.sw,v.sh,0,0,TW,TH);
   const px=tctx.getImageData(0,0,TW,TH).data, n=TW*TH;
   for(let i=0;i<n;i++)lum[i]=(px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11)/255;
   runSeg(now);
   const segOk=seg&&now-segSeen<700;
   boxHeat.fill(0);
   if(now-detAt<800)for(const b of dets){              // far or missed bodies: glow from the detector's box
-    const x0=Math.max(0,Math.floor(b.x*TW)),y0=Math.max(0,Math.floor(b.y*TH)),x1=Math.min(TW,Math.ceil((b.x+b.w)*TW)),y1=Math.min(TH,Math.ceil((b.y+b.h)*TH));
+    const bx=(b.x*vw-v.sx)/v.sw,by=(b.y*vh-v.sy)/v.sh,bw=b.w*vw/v.sw,bh=b.h*vh/v.sh;
+    const x0=Math.max(0,Math.floor(bx*TW)),y0=Math.max(0,Math.floor(by*TH)),x1=Math.min(TW,Math.ceil((bx+bw)*TW)),y1=Math.min(TH,Math.ceil((by+bh)*TH));
     if(x1<=x0||y1<=y0)continue;
     if(segOk){let c=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(segHeat[y*TW+x]>.8)c++;if(c/((x1-x0)*(y1-y0))>.15)continue}
-    const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2,ry=(y1-y0)/2,sq=b.cls==='person'?.45:.9,hv=HEAT[b.cls]||.95;
-    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const u=(x+.5-cx)/rx,v=(y+.5-cy)/ry,e=u*u*1.15+v*v*sq;
+    const cx=(bx+bw/2)*TW,cy=(by+bh/2)*TH,rx=bw*TW/2,ry=bh*TH/2,sq=b.cls==='person'?.45:.9,hv=HEAT[b.cls]||.95;
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const u=(x+.5-cx)/rx,w=(y+.5-cy)/ry,e=u*u*1.15+w*w*sq;
       if(e<1){const i=y*TW+x,val=Math.sqrt(1-e)*.95*hv;if(val>boxHeat[i])boxHeat[i]=val}}
   }
   for(let i=0;i<n;i++)hot[i]=Math.max(segOk?segHeat[i]:0,boxHeat[i]);
@@ -282,30 +364,74 @@ function thermal(now){
   return true;
 }
 
+/* ---------- sonar: inaudible tone out, Doppler shift back ---------- */
+let sonar=null, mic=null, sonarMsg='';
+async function sonarStart(g){
+  if(sonar||mic||!ac)return;
+  sonarMsg='';
+  if(ac.sampleRate<40000){sonarMsg='AUDIO RATE TOO LOW';return}
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})}
+  catch(e){sonarMsg='MIC BLOCKED';mic=null;return}
+  if(g!==gen||S.mode!=='son'||state!=='live'){mic.getTracks().forEach(t=>t.stop());mic=null;return}
+  const src=ac.createMediaStreamSource(mic),an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.25;src.connect(an);
+  const osc=ac.createOscillator(),gn=ac.createGain();osc.frequency.value=F0;gn.gain.value=.0001;osc.connect(gn).connect(ac.destination);osc.start();
+  gn.gain.exponentialRampToValueAtTime(.45,ac.currentTime+.2);
+  sonar={src,an,osc,gn,buf:new Float32Array(an.frequencyBinCount),t0:performance.now(),base:null,vbase:null,lvl:0,dir:0,voice:0,car:-200,hist:[],histAt:0,hit:0,st:'cal'};
+}
+function sonarStop(){
+  if(sonar){try{sonar.gn.gain.setTargetAtTime(.0001,ac.currentTime,.03);sonar.osc.stop(ac.currentTime+.25);sonar.src.disconnect()}catch(e){}sonar=null}
+  if(mic){mic.getTracks().forEach(t=>t.stop());mic=null}
+}
+function sonarRead(now){
+  const s=sonar; s.an.getFloatFrequencyData(s.buf);
+  const b=s.buf,bw=ac.sampleRate/s.an.fftSize,c0=Math.round(F0/bw);
+  let cb=c0;for(let i=c0-3;i<=c0+3;i++)if(b[i]>b[cb])cb=i;
+  s.car=b[cb];
+  if(!(s.car>-110)){s.st='noecho';s.lvl*=.8;return}
+  const lin=x=>Math.pow(10,x/10),hi=Math.round(260/bw);
+  let up=1e-14,dn=1e-14;for(let i=4;i<=hi;i++){up+=lin(b[cb+i]);dn+=lin(b[cb-i])}   // ±23–260 Hz: walking-speed shifts
+  const ratio=10*Math.log10((up+dn)/lin(s.car));
+  let v=1e-14,n=0;for(let i=Math.round(300/bw);i<=Math.round(3400/bw);i++){v+=lin(b[i]);n++}
+  const vdb=10*Math.log10(v/n);
+  if(now-s.t0<2500){s.base=s.base==null?ratio:s.base*.9+ratio*.1;s.vbase=s.vbase==null?vdb:s.vbase*.9+vdb*.1;s.st='cal';return}
+  const raw=Math.max(0,ratio-s.base);
+  if(raw<2)s.base=s.base*.998+ratio*.002;            // follow slow drift while the room is quiet
+  if(now-s.hit>500){if(vdb<s.vbase+3)s.vbase=s.vbase*.995+vdb*.005;s.voice=s.voice*.8+.2*Math.max(0,vdb-s.vbase)}
+  const still=headRate<.5;
+  s.lvl=still?s.lvl*.6+raw*.4:s.lvl*.8;
+  s.dir=s.dir*.7+.3*10*Math.log10(up/dn);
+  s.st=!still?'move':s.lvl>SENS[S.sens].t?'motion':'quiet';
+  if(now-s.histAt>50){s.histAt=now;s.hist.push(s.lvl);if(s.hist.length>240)s.hist.shift()}
+  if(s.st==='motion'&&now-s.hit>1200){s.hit=now;heartbeat(.35,false);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
+}
+
 /* ---------- power ---------- */
 function fail(lines,g){if(g!==gen)return;state='error';errLines=lines;led.className='led err';stopCam()}
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null;if(wake){wake.release().catch(()=>{});wake=null}}
+function stopCam(){camToken++;stopStream();vid.srcObject=null;sonarStop();if(wake){wake.release().catch(()=>{});wake=null}}
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state==='live')keepAwake()});
 const linkHtml=`<a href="${LIVE}">smh4004.github.io/heartbeat-sensor</a>`;
 
 async function powerOn(){
   askOrientation(); audio();                         // both must start inside the tap
-  const g=++gen; state='boot'; bootLines=['PULSE SENSOR MK.III']; contacts=[]; blips=[]; dets=[];
+  const g=++gen; state='boot'; bootLines=['SENSOR MK.IV']; contacts=[]; blips=[]; dets=[]; cal=null;
   led.className='led on'; $('bPwr').classList.add('lit'); buzz(20);
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     fail(['NO CAMERA ACCESS HERE','OPEN THE HTTPS LINK','IN SAFARI OR CHROME'],g);
     say(`This viewer can't reach the camera. Open ${linkHtml} in <b>Safari</b> or <b>Chrome</b>.`);return}
   bootLines.push('CAMERA ........');
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false})}
-  catch(e){
+  try{
+    await openCam('wide',g); if(g!==gen)return;
+    await findLenses();                              // labels appear once the camera is allowed
+    const want=zoomNow().l, label=stream&&stream.getVideoTracks()[0].label;
+    if(lenses[want]&&(want!=='wide'||label!==lenses.wide.label))await openCam(want,g);   // avoid the auto-switching triple camera
+  }catch(e){
     const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
     fail(denied?['CAMERA BLOCKED','ALLOW CAMERA ACCESS','THEN PRESS PWR']:['CAMERA ERROR',String(e&&e.name||'UNKNOWN').toUpperCase()],g);
     say(denied?`Camera access was refused. Allow it for this site, then press <b>PWR</b>. Inside an app viewer? Open ${linkHtml} in <b>Safari</b> or <b>Chrome</b>.`:"The camera couldn't start. Close other apps using it and press <b>PWR</b> again.");return}
-  if(g!==gen){stream.getTracks().forEach(t=>t.stop());return}
-  stream.getVideoTracks()[0].addEventListener('ended',()=>fail(['CAMERA STOPPED','PRESS PWR'],g));
-  vid.srcObject=stream; try{await vid.play()}catch(e){}
+  if(g!==gen)return;
   bootLines[bootLines.length-1]='CAMERA ......... OK';
+  bootLines.push(lenses.tele?'TELEPHOTO ...... OK':'TELEPHOTO ...... NONE');
   bootLines.push('DETECTOR ......');
   try{model=await loadModel()}catch(e){fail(['DETECTOR DID NOT LOAD','CHECK CONNECTION','THEN PRESS PWR'],g);return}
   if(g!==gen)return;
@@ -313,27 +439,55 @@ async function powerOn(){
   bootLines[bootLines.length-1]='DETECTOR ....... OK';
   bootLines.push(gyroLive()?'GYRO ........... OK':'GYRO ........... NONE');
   bootLines.push('ARMED');
-  if(S.ir)loadSeg();
+  if(S.mode==='ir')loadSeg();
   keepAwake();
-  setTimeout(()=>{if(g!==gen||state!=='boot')return;state='live';pulseAt=performance.now();detectLoop(g);refresh()},700);
+  setTimeout(()=>{if(g!==gen||state!=='boot')return;state='live';pulseAt=performance.now();detectLoop(g);if(S.mode==='son')sonarStart(g);refresh()},700);
 }
-function powerOff(){gen++;state='off';stopCam();contacts=[];blips=[];dets=[];led.className='led';$('bPwr').classList.remove('lit');refresh()}
+function powerOff(){gen++;state='off';stopCam();contacts=[];blips=[];dets=[];cal=null;led.className='led';$('bPwr').classList.remove('lit');refresh()}
 
 function refresh(){
-  $('bIr').classList.toggle('hot',S.ir);
-  $('bCtx').innerHTML=S.ir?`PAL <span class="val">${PALS[S.pal].k}</span>`:`RNG <span class="val">${range}</span>`;
-  $('bCam').textContent=S.ir?'TGT':'CAM'; $('bCam').classList.toggle('lit',S.ir?S.tgt:S.cam);
+  const m=S.mode;
+  $('bMode').innerHTML=`MODE <span class="val">${MODE_K[m]}</span>`;
+  $('bMode').className='btn q '+(m==='ir'?'hot':m==='son'?'cold':'lit');
+  $('bCtx').innerHTML=m==='ir'?`PAL <span class="val">${PALS[S.pal].k}</span>`:m==='son'?`SENS <span class="val">${SENS[S.sens].k.slice(0,3)}</span>`:`RNG <span class="val">${range}</span>`;
+  $('bZoom').innerHTML=`ZOOM <span class="val">${zoomNow().n}</span>`;
+  $('bZoom').classList.toggle('dim',m==='son');
+  $('bCam').textContent=m==='ir'?'TGT':m==='son'?'ZERO':'CAM';
+  $('bCam').classList.toggle('lit',m==='ir'?S.tgt:m==='hb'&&S.cam);
+  $('bCal').classList.toggle('lit',!!cal&&cal.step!=='done'); $('bCal').classList.toggle('dim',m==='son');
   $('bSnd').classList.toggle('lit',S.sound);
-  $('title').textContent=S.ir?'THERMAL SIGHT':'PULSE SENSOR';
-  if(state==='live'){led.className='led '+(S.ir?'ir':'on');
-    say(S.ir?'Thermal view. People and animals glow hot; brackets show distance. <b>PAL</b> changes the palette.'
-      :gyroLive()?'Hold the phone upright and sweep slowly. Solid blips are in sight now; hollow ones are where someone was last seen.'
+  $('title').textContent=m==='ir'?'THERMAL SIGHT':m==='son'?'ACOUSTIC SONAR':'PULSE SENSOR';
+  if(state==='live'){led.className='led '+(m==='ir'?'ir':m==='son'?'son':'on');
+    say(m==='ir'?'Thermal view. People and animals glow hot; brackets show distance. <b>PAL</b> changes the palette.'
+      :m==='son'?'Turn the volume up, set the phone down or hold it still. It hears movement within a few metres in every direction, even behind paper or curtains. <b>ZERO</b> relearns the room.'
+      :gyroLive()?'Sweep slowly. Solid blips are in sight now, hollow ones are last seen. <b>ZOOM</b> for distance, <b>CAL</b> to calibrate.'
       :'No motion sensor data, so blips only track what the camera sees right now.')}
 }
 $('bPwr').onclick=()=>{if(state==='off'||state==='error')powerOn();else powerOff()};
-$('bIr').onclick=()=>{S.ir=!S.ir;save();audio();tick();lastN=dets.length;if(S.ir&&state==='live')loadSeg();refresh()};
-$('bCtx').onclick=()=>{if(S.ir){S.pal=(S.pal+1)%PALS.length}else{S.rIdx=(S.rIdx+1)%RANGES.length;range=RANGES[S.rIdx];blips=[]}save();tick();refresh()};
-$('bCam').onclick=()=>{if(S.ir)S.tgt=!S.tgt;else S.cam=!S.cam;save();tick();refresh()};
+$('bMode').onclick=()=>{
+  audio();S.mode=MODES[(MODES.indexOf(S.mode)+1)%MODES.length];save();tick();lastN=dets.length;cal=null;
+  if(state==='live'){if(S.mode==='ir')loadSeg();if(S.mode==='son')sonarStart(gen);else sonarStop()}
+  refresh()};
+$('bCtx').onclick=()=>{
+  if(S.mode==='ir')S.pal=(S.pal+1)%PALS.length;
+  else if(S.mode==='son')S.sens=(S.sens+1)%SENS.length;
+  else{S.rIdx=(S.rIdx+1)%RANGES.length;range=RANGES[S.rIdx];blips=[]}
+  save();tick();refresh()};
+$('bZoom').onclick=async()=>{
+  if(S.mode==='son')return;
+  S.zoom=(S.zoom+1)%zoomList().length;save();tick();refresh();
+  const want=zoomNow().l;
+  if(state==='live'&&want!==curLens&&lenses[want])try{await openCam(want,gen)}catch(e){}
+};
+$('bCam').onclick=()=>{
+  if(S.mode==='ir')S.tgt=!S.tgt;else if(S.mode==='son'){if(sonar){sonar.t0=performance.now();sonar.base=null;sonar.vbase=null;sonar.hist=[]}}else S.cam=!S.cam;
+  save();tick();refresh()};
+$('bCal').onclick=()=>{
+  if(state!=='live'||S.mode==='son')return;
+  audio();const now=performance.now();
+  if(!cal||cal.step==='done')cal={step:'wait',d:curLens==='tele'?8:3,lens:curLens,t:now,samples:[]};
+  else if(cal.step==='wait'){cal.step='sample';cal.t=now;cal.samples=[]}
+  tick();refresh()};
 $('bSnd').onclick=()=>{S.sound=!S.sound;save();audio();tick();refresh()};
 addEventListener('keydown',e=>{if(e.key===' '&&e.target===document.body){e.preventDefault();$('bPwr').click()}});
 refresh();
@@ -342,7 +496,12 @@ refresh();
 function liveInCone(c){const q=project(c.x,c.y);return q.f>0&&Math.abs(Math.atan2(q.r,q.f))<=HALF}
 function update(now,dt){
   heading+=angDiff(rawHead,heading)*Math.min(1,dt*12);
-  if(state!=='live'||S.ir)return -1;
+  headRate=headRate*.85+.15*Math.abs(angDiff(rawHead,lastRaw))/Math.max(dt,.001); lastRaw=rawHead;
+  if(state!=='live')return -1;
+  if(cal&&cal.step==='sample'&&now-cal.t>1600){finishCal(now);refresh()}
+  if(cal&&((cal.step==='done'&&now-cal.t>4500)||(cal.step==='wait'&&now-cal.t>60000))){cal=null;refresh()}
+  if(S.mode==='son'){if(sonar)sonarRead(now);return -1}
+  if(S.mode!=='hb')return -1;
   if(now-pulseAt>=period){
     pulseAt=now;pulseHits=0;prevR=0;ping();led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),110);
     let near=Infinity;for(const c of contacts)if(now-c.seen<LIVE_MS&&liveInCone(c))near=Math.min(near,Math.hypot(c.x,c.y));
@@ -365,7 +524,8 @@ function drawRadar(now,sweepR,fs,pad){
   const wedge=(r,s=a0,e=a1)=>{ctx.beginPath();ctx.moveTo(ox,oy);ctx.arc(ox,oy,r,s,e);ctx.closePath()};
   const g=ctx.createRadialGradient(ox,oy,0,ox,oy,R);g.addColorStop(0,'rgba(70,255,130,.13)');g.addColorStop(1,'rgba(70,255,130,.035)');
   wedge(R);ctx.fillStyle=g;ctx.fill();
-  if(vid.videoWidth){const hv=Math.atan(vid.videoWidth/2/camF(vid.videoWidth,vid.videoHeight));wedge(R,-PI/2-hv,-PI/2+hv);ctx.fillStyle='rgba(125,255,154,.06)';ctx.fill()}
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  if(vw){const v=view(vw,vh),hv=Math.atan(v.sw/2/focal(vw,vh));wedge(R,-PI/2-hv,-PI/2+hv);ctx.fillStyle='rgba(125,255,154,.07)';ctx.fill()}
   ctx.lineWidth=dpr;ctx.strokeStyle='rgba(125,255,154,.22)';
   for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(ox,oy,R*i/4,a0,a1);ctx.stroke()}
   for(const k of [-.5,0,.5]){const a=-PI/2+HALF*k;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+Math.cos(a)*R,oy+Math.sin(a)*R);ctx.stroke()}
@@ -393,17 +553,19 @@ function drawRadar(now,sweepR,fs,pad){
   ctx.restore();
   ctx.fillStyle='rgba(200,255,210,.9)';ctx.beginPath();ctx.moveTo(ox,oy-9*dpr);ctx.lineTo(ox-6*dpr,oy+3*dpr);ctx.lineTo(ox+6*dpr,oy+3*dpr);ctx.closePath();ctx.fill();
 
-  if(S.cam&&vid.videoWidth){                         // live camera inset with what the detector sees
-    let pw=W*.26,ph=pw*vid.videoHeight/vid.videoWidth; if(ph>H*.36){ph=H*.36;pw=ph*vid.videoWidth/vid.videoHeight}
+  if(S.cam&&vw){                                      // live camera inset with what the detector sees
+    const v=view(vw,vh);
+    let pw=W*.26,ph=pw*v.sh/v.sw; if(ph>H*.36){ph=H*.36;pw=ph*v.sw/v.sh}
     const px=W-pw-pad,py=pad;
     ctx.save();ctx.beginPath();ctx.rect(px,py,pw,ph);ctx.clip();
-    ctx.drawImage(vid,px,py,pw,ph);
+    ctx.drawImage(vid,v.sx,v.sy,v.sw,v.sh,px,py,pw,ph);
     ctx.globalCompositeOperation='multiply';ctx.fillStyle='#5dff8a';ctx.fillRect(px,py,pw,ph);ctx.globalCompositeOperation='source-over';
-    if(now-detAt<700){ctx.strokeStyle='rgba(230,255,232,.95)';ctx.lineWidth=1.5*dpr;for(const d of dets)ctx.strokeRect(px+d.x*pw,py+d.y*ph,d.w*pw,d.h*ph)}
+    if(now-detAt<700){ctx.strokeStyle='rgba(230,255,232,.95)';ctx.lineWidth=1.5*dpr;
+      for(const d of dets)ctx.strokeRect(px+(d.x*vw-v.sx)/v.sw*pw,py+(d.y*vh-v.sy)/v.sh*ph,d.w*vw/v.sw*pw,d.h*vh/v.sh*ph)}
     ctx.restore();ctx.strokeStyle='rgba(125,255,154,.6)';ctx.lineWidth=dpr;ctx.strokeRect(px,py,pw,ph);
   }
   let near=Infinity;for(const c of contacts)if(now-c.seen<LIVE_MS)near=Math.min(near,Math.hypot(c.x,c.y));
-  label('RNG '+range+'M',pad,pad+fs*.6,'left',.8);
+  label('RNG '+range+'M · '+zoomNow().n,pad,pad+fs*.6,'left',.8);
   label(gyroLive()?(oriSrc==='rel'?'GYRO REL':'GYRO'):'NO GYRO',pad,pad+fs*2,'left',gyroLive()?.45:.8);
   if(near<Infinity)label('NEAR '+near.toFixed(1)+'M',pad,pad+fs*3.4,'left',near<3?1:.8,near<3&&Math.floor(now/250)%2?'#e9ffe9':null);
   const vis=blips.filter(b=>now-b.t<period&&b.live).length;
@@ -414,15 +576,15 @@ function drawIR(now,fs,pad){
   const hud='#d8ffe0';
   ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*dpr;
   if(thermal(now)){
-    const sc=Math.max(W/TW,H/TH),dw=TW*sc,dh=TH*sc,dx=(W-dw)/2,dy=(H-dh)/2;
+    const vw=vid.videoWidth,vh=vid.videoHeight,v=tv,sc=Math.max(W/TW,H/TH),dw=TW*sc,dh=TH*sc,dx=(W-dw)/2,dy=(H-dh)/2;
     ctx.shadowBlur=0;ctx.imageSmoothingEnabled=true;ctx.drawImage(tcv,dx,dy,dw,dh);ctx.shadowBlur=3*dpr;
     if(S.tgt&&now-detAt<800)for(const b of dets){
-      const x=dx+b.x*dw,y=dy+b.y*dh,w=b.w*dw,h=b.h*dh,c=Math.max(6*dpr,Math.min(w,h)*.22);
+      const x=dx+(b.x*vw-v.sx)/v.sw*dw,y=dy+(b.y*vh-v.sy)/v.sh*dh,w=b.w*vw/v.sw*dw,h=b.h*vh/v.sh*dh,c=Math.max(6*dpr,Math.min(w,h)*.22);
       ctx.strokeStyle=hud;ctx.lineWidth=2*dpr;ctx.beginPath();
       ctx.moveTo(x,y+c);ctx.lineTo(x,y);ctx.lineTo(x+c,y);ctx.moveTo(x+w-c,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+c);
       ctx.moveTo(x+w,y+h-c);ctx.lineTo(x+w,y+h);ctx.lineTo(x+w-c,y+h);ctx.moveTo(x+c,y+h);ctx.lineTo(x,y+h);ctx.lineTo(x,y+h-c);ctx.stroke();
       const ly=y-fs*.8>pad+fs*2.6?y-fs*.8:y+h+fs*.9;
-      label((b.cls==='person'?'BIO ':'ANM ')+b.d.toFixed(1)+'M',Math.max(pad,Math.min(x,W-pad-fs*6)),ly,'left',1,hud);
+      label((b.cls==='person'?'BIO ':'ANM ')+b.d.toFixed(1)+'M',clamp(x,pad,W-pad-fs*6),ly,'left',1,hud);
     }
   }else label('WARMING UP',W/2,H/2,'center',1,hud);
   ctx.strokeStyle=hud;ctx.lineWidth=1.5*dpr;const cx=W/2,cy=H/2,a=W*.035,gp=W*.012;   // centre reticle
@@ -431,13 +593,48 @@ function drawIR(now,fs,pad){
   if(lut)for(const t of [0,.25,.5,.75,1]){const k=Math.round((1-t)*255)*3;gr.addColorStop(t,`rgb(${lut[k]},${lut[k+1]},${lut[k+2]})`)}
   ctx.fillStyle=gr;ctx.fillRect(bx,by,fs*.6,bh);ctx.strokeStyle=hud;ctx.lineWidth=dpr;ctx.strokeRect(bx,by,fs*.6,bh);
   label('H',bx-fs*.4,by+fs*.4,'right',1,hud);label('C',bx-fs*.4,by+bh-fs*.4,'right',1,hud);
-  label('IR · '+PALS[S.pal].n,pad,pad+fs*.6,'left',1,hud);
+  label('IR · '+PALS[S.pal].n+' · '+zoomNow().n,pad,pad+fs*.6,'left',1,hud);
   label(segState==='ok'?'BODY MAP':segState==='load'?'BODY MAP LOADING':segState==='fail'?'BOX MODE':'',pad,pad+fs*2,'left',1,'rgba(216,255,224,.6)');
   const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
   label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',1,hud);
-  const n=now-detAt<800?dets.length:0;
-  label('TGT '+String(n).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',1,hud);
+  label('TGT '+String(now-detAt<800?dets.length:0).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',1,hud);
   ctx.shadowBlur=0;
+}
+function drawSonar(now,fs,pad){
+  const s=sonar, cx=W/2, cy=H*.43, R=Math.min(W,H)*.29, col=a=>`rgba(110,230,255,${a})`;
+  ctx.fillStyle='#01080b';ctx.fillRect(0,0,W,H);
+  const k=s?clamp(s.lvl/18,0,1):0;
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,col(.08+.35*k));g.addColorStop(1,col(.02));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.fill();
+  ctx.lineWidth=dpr;ctx.strokeStyle=col(.25);
+  for(let i=1;i<=3;i++){ctx.beginPath();ctx.arc(cx,cy,R*i/3,0,TAU);ctx.stroke()}
+  ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
+  if(s&&s.st!=='noecho')for(let i=0;i<3;i++){const ph=(now/1300+i/3)%1;           // outgoing tone, drawn as rings
+    ctx.strokeStyle=col((1-ph)*(.12+.8*k));ctx.lineWidth=(1.5+3*k)*dpr;ctx.beginPath();ctx.arc(cx,cy,ph*R,0,TAU);ctx.stroke()}
+  if(s&&s.st==='motion'&&Math.abs(s.dir)>2){       // chevrons: inward = approaching, outward = moving away
+    const inward=s.dir>0;ctx.strokeStyle=col(.95);ctx.lineWidth=2.5*dpr;
+    for(let q=0;q<4;q++){const a=q*PI/2+PI/4,r1=R*.62,r2=R*.82,c=R*.08,ra=inward?r1:r2,rb=inward?r2:r1;
+      const tx=cx+Math.cos(a)*ra,ty=cy+Math.sin(a)*ra,bx=cx+Math.cos(a)*rb,by=cy+Math.sin(a)*rb,px=-Math.sin(a)*c,py=Math.cos(a)*c;
+      ctx.beginPath();ctx.moveTo(bx+px,by+py);ctx.lineTo(tx,ty);ctx.lineTo(bx-px,by-py);ctx.stroke()}}
+  ctx.fillStyle=col(.95);ctx.beginPath();ctx.arc(cx,cy,4*dpr,0,TAU);ctx.fill();
+  const gx=pad,gy=H*.79,gw=W-pad*2,gh=H*.1;          // motion history, last 12 s
+  ctx.strokeStyle=col(.35);ctx.lineWidth=dpr;ctx.strokeRect(gx,gy,gw,gh);
+  const ty=gy+gh-clamp(SENS[S.sens].t/24,0,1)*gh;ctx.setLineDash([4*dpr,4*dpr]);ctx.beginPath();ctx.moveTo(gx,ty);ctx.lineTo(gx+gw,ty);ctx.stroke();ctx.setLineDash([]);
+  if(s&&s.hist.length>1){ctx.strokeStyle=col(.95);ctx.lineWidth=1.5*dpr;ctx.beginPath();
+    s.hist.forEach((v,i)=>{const x=gx+gw*(i+240-s.hist.length)/239,y=gy+gh-clamp(v/24,0,1)*gh;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()}
+  label('SONAR 19.5 kHz',pad,pad+fs*.6,'left',1,col(.95));
+  label('SENS '+SENS[S.sens].k,pad,pad+fs*2,'left',1,col(.55));
+  label('SOUND '+(s&&s.st!=='cal'?'+'+s.voice.toFixed(0)+' dB':'--'),W-pad,pad+fs*.6,'right',1,col(s&&s.voice>10?.95:.55));
+  const st=!s?(sonarMsg||'STARTING'):s.st==='cal'?'LEARNING THE ROOM · STAY STILL':s.st==='noecho'?'NO ECHO · TURN VOLUME UP':s.st==='move'?'HOLD THE PHONE STILL'
+    :s.st==='motion'?`MOTION ${s.lvl.toFixed(0)} dB${s.dir>2?' · APPROACHING':s.dir<-2?' · MOVING AWAY':''}`:'NO MOTION';
+  label(st,W/2,cy+R+fs*1.5,'center',1,col(s&&s.st==='motion'&&Math.floor(now/250)%2?1:.8));
+  label('~1–3 M · ALL AROUND · NO DIRECTION',W/2,H-pad-fs*.4,'center',1,col(.45));
+}
+function drawCal(now,fs){
+  const lines=cal.step==='wait'?['CALIBRATE',`STAND SOMEONE ${cal.d} M AWAY`,'WHOLE BODY IN VIEW','THEN PRESS CAL']:cal.step==='sample'?['MEASURING','HOLD STILL']:cal.msg;
+  const bh=fs*1.7*lines.length+fs, by=H*.5-bh/2;
+  ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(W*.08,by,W*.84,bh);ctx.strokeStyle='rgba(125,255,154,.6)';ctx.lineWidth=dpr;ctx.strokeRect(W*.08,by,W*.84,bh);
+  lines.forEach((l,i)=>label(l,W/2,by+fs*1.35+i*fs*1.7,'center',i?.8:1,i?null:(cal.step==='sample'&&Math.floor(now/250)%2?'#e9ffe9':null)));
 }
 function draw(now,sweepR){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#020a05';ctx.fillRect(0,0,W,H);
@@ -445,12 +642,15 @@ function draw(now,sweepR){
   ctx.font=`${fs}px ui-monospace,Menlo,Consolas,monospace`;ctx.textBaseline='middle';
   if(state==='off'){label('— PRESS PWR —',W/2,H/2,'center',.2+.08*Math.sin(now/500));return}
   if(state==='error'){errLines.forEach((l,i)=>label(l,W/2,H*.42+i*fs*1.7,'center',i?.7:1));return}
-  if(state==='boot'){bootLines.forEach((l,i)=>label(l+(i===bootLines.length-1&&l.endsWith('.')&&Math.floor(now/300)%2?'.':''),W*.08,H*.2+i*fs*1.7,'left',.85));return}
-  if(S.ir)drawIR(now,fs,pad);else{
+  if(state==='boot'){bootLines.forEach((l,i)=>label(l+(i===bootLines.length-1&&l.endsWith('.')&&Math.floor(now/300)%2?'.':''),W*.08,H*.16+i*fs*1.7,'left',.85));return}
+  if(S.mode==='ir')drawIR(now,fs,pad);
+  else if(S.mode==='son')drawSonar(now,fs,pad);
+  else{
     drawRadar(now,sweepR,fs,pad);
     const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
     label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',.8);
   }
+  if(cal&&S.mode!=='son')drawCal(now,fs);
   for(let i=0;i<40;i++){ctx.fillStyle=`rgba(125,255,154,${Math.random()*.12})`;ctx.fillRect(Math.random()*W,Math.random()*H,dpr,dpr)}
 }
 let hintGyro=null;
