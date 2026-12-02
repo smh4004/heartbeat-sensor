@@ -115,7 +115,7 @@ let model=null, modelP=null, stream=null, wake=null, camToken=0, lenses={wide:nu
 let rawHead=0, rawPitch=null, heading=0, oriSrc='', lastOri=0, iosOff=null, oriAsked=false, headRate=0, lastRaw=0;
 let contacts=[], blips=[], dets=[], detAt=0, nextId=1, lastN=0, tileI=0, tileDets=[], cal=null;
 let pulseAt=0, period=2400, pulseHits=0, prevR=0, lastT=performance.now();
-let ac=null, scans=0, scanRate=0, scanAt=0, lastVT=-1, lastVTat=0, reopenAt=0;
+let ac=null, scans=0, scanRate=0, scanAt=0;
 
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2.5);W=cv.width=Math.round(scr.clientWidth*dpr);H=cv.height=Math.round(scr.clientHeight*dpr)}
 const ro=new ResizeObserver(resize); ro.observe(scr);
@@ -125,9 +125,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const say=t=>{hint.innerHTML=t};
 
 /* ---------- audio ---------- */
-function route(kind){try{if(navigator.audioSession&&navigator.audioSession.type!==kind)navigator.audioSession.type=kind}catch(e){}}   // iOS: speaker vs mic session
-function audio(){try{if(!ac){const AC=window.AudioContext||window.webkitAudioContext;try{ac=new AC({sampleRate:48000})}catch(e){ac=new AC()}}if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){ac=null}}
-function freshAudio(){try{if(ac)ac.close()}catch(e){}ac=null;audio()}   // after the mic, iOS can leave the old context stuck on the earpiece
+function audio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended'||ac.state==='interrupted')ac.resume()}catch(e){ac=null}}
 function env(g,t,peak,a,d){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
 function tone(f,f2,v,t,dur,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(g,t,v,.004,dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.05)}
 function ping(){if(!S.sound||!ac)return;const t=ac.currentTime;tone(1680,1545,.09,t,.16);tone(3360,3090,.025,t,.16)}
@@ -182,7 +180,6 @@ async function openCam(lens,g){
   stream=s; curLens=dev?lens:'wide';
   s.getVideoTracks()[0].addEventListener('ended',()=>{if(tok===camToken&&g===gen&&state==='live')openCam(zoomNow().l,g).catch(()=>fail(['CAMERA STOPPED','PRESS PWR'],g))});
   vid.srcObject=s; try{await vid.play()}catch(e){}
-  lastVT=-1; lastVTat=performance.now();
   return true;
 }
 
@@ -384,7 +381,7 @@ function makeChirp(sr){                              // one period of a tapered 
 }
 async function sonarStart(g){
   if(sonar||mic||!ac)return;
-  sonarMsg=''; route('play-and-record');
+  sonarMsg='';
   const sr=ac.sampleRate; if(sr<40000){sonarMsg='AUDIO RATE TOO LOW';return}
   try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false})}
   catch(e){sonarMsg='MIC BLOCKED';mic=null;return}
@@ -401,10 +398,8 @@ async function sonarStart(g){
     t0:performance.now(),ncal:0,stepAt:0,st:'cal',tracks:[],hist:[],hit:0,vbase:null,voice:0};
 }
 function sonarStop(){
-  const had=!!(sonar||mic);
   if(sonar){try{sonar.gn.gain.setTargetAtTime(.0001,ac.currentTime,.03);sonar.out.stop(ac.currentTime+.25);sonar.src.disconnect()}catch(e){}sonar=null}
   if(mic){mic.getTracks().forEach(t=>t.stop());mic=null}
-  if(had)route('playback');
 }
 function sonarZero(){if(sonar){sonar.t0=performance.now();sonar.ncal=0;sonar.pr=null;sonar.tracks=[];sonar.hist=[];sonar.vbase=null}}
 const toRange=(k,sr)=>k/sr*343/2;
@@ -465,8 +460,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const linkHtml=`<a href="${LIVE}">smh4004.github.io/heartbeat-sensor</a>`;
 
 async function powerOn(){
-  askOrientation(); route('playback'); audio();     // all must start inside the tap
-  const g=++gen; state='boot'; bootLines=['SENSOR MK.V']; contacts=[]; blips=[]; dets=[]; cal=null;
+  askOrientation(); audio();                         // both must start inside the tap
+  S.zoom=0; const g=++gen; state='boot'; bootLines=['SENSOR MK.V']; contacts=[]; blips=[]; dets=[]; cal=null;
   led.className='led on'; $('bPwr').classList.add('lit'); buzz(20);
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     fail(['NO CAMERA ACCESS HERE','OPEN THE HTTPS LINK','IN SAFARI OR CHROME'],g);
@@ -517,10 +512,9 @@ function refresh(){
 }
 $('bPwr').onclick=()=>{if(state==='off'||state==='error')powerOn();else powerOff()};
 $('bMode').onclick=()=>{
-  const wasSon=S.mode==='son';
   S.mode=MODES[(MODES.indexOf(S.mode)+1)%MODES.length];save();lastN=dets.length;cal=null;
   if(state==='live'){if(S.mode==='ir')loadSeg();if(S.mode==='son')sonarStart(gen);else sonarStop()}
-  if(wasSon){freshAudio()}else audio();
+  audio();
   tick();
   refresh()};
 $('bCtx').onclick=()=>{
@@ -551,8 +545,6 @@ refresh();
 function liveInCone(c){const q=project(c.x,c.y);return q.f>0&&Math.abs(Math.atan2(q.r,q.f))<=HALF}
 function update(now,dt){
   if(now-scanAt>=1000){scanRate=scans;scans=0;scanAt=now}
-  if(state==='live'&&stream){const ct=vid.currentTime;if(ct!==lastVT){lastVT=ct;lastVTat=now}
-    else if(now-lastVTat>2500&&now-reopenAt>6000){reopenAt=now;lastVTat=now;openCam(zoomNow().l,gen).catch(()=>{})}}   // frozen feed: reopen the camera
   heading+=angDiff(rawHead,heading)*Math.min(1,dt*12);
   headRate=headRate*.85+.15*Math.abs(angDiff(rawHead,lastRaw))/Math.max(dt,.001); lastRaw=rawHead;
   if(state!=='live')return -1;
