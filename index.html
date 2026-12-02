@@ -77,6 +77,7 @@ const RANGES=[5,10,20];
 const LIVING={person:[1.7,.48],cat:[.3,0],dog:[.6,0],bird:[.2,0],horse:[1.6,0],sheep:[.8,0],cow:[1.4,0],elephant:[3,0],bear:[1.2,0],zebra:[1.4,0],giraffe:[4.5,0]};
 const LONG_FOV=66*PI/180;                          // phone main camera, across the image's long side
 const MEMORY=8000, LEFT_VIEW=1500;
+const LIVE='https://smh4004.github.io/heartbeat-sensor/';
 
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), scr=document.getElementById('scr');
 const led=document.getElementById('led'), hint=document.getElementById('hint'), vid=document.getElementById('vid');
@@ -200,13 +201,13 @@ async function powerOn(){
   led.className='led on'; document.getElementById('bPwr').classList.add('lit'); buzz(20);
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     fail(['NO CAMERA ACCESS HERE','OPEN THE HTTPS LINK','IN SAFARI OR CHROME'],g);
-    say('This viewer can\'t reach the camera. Open the page\'s https link directly in <b>Safari</b> or <b>Chrome</b>.');return}
+    say('This viewer can\'t reach the camera. Open <a href="'+LIVE+'" style="color:#7dff9a">smh4004.github.io/heartbeat-sensor</a> in <b>Safari</b> or <b>Chrome</b>.');return}
   bootLines.push('CAMERA ........');
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false})}
   catch(e){
     const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
     fail(denied?['CAMERA BLOCKED','ALLOW CAMERA ACCESS','THEN PRESS PWR']:['CAMERA ERROR',String(e&&e.name||'UNKNOWN').toUpperCase()],g);
-    say(denied?'Camera access was refused. Allow it for this site (in an in-app viewer, open the link in <b>Safari</b> or <b>Chrome</b> instead), then press <b>PWR</b>.':'The camera couldn\'t start. Close other apps using it and press <b>PWR</b> again.');return}
+    say(denied?'Camera access was refused. Allow it for this site, then press <b>PWR</b>. Inside an app viewer? Open <a href="'+LIVE+'" style="color:#7dff9a">smh4004.github.io/heartbeat-sensor</a> in <b>Safari</b> or <b>Chrome</b>.':'The camera couldn\'t start. Close other apps using it and press <b>PWR</b> again.');return}
   if(g!==gen){stream.getTracks().forEach(t=>t.stop());return}
   stream.getVideoTracks()[0].addEventListener('ended',()=>fail(['CAMERA STOPPED','PRESS PWR'],g));
   vid.srcObject=stream; try{await vid.play()}catch(e){}
