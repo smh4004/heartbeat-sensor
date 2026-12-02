@@ -2,30 +2,37 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#060807">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HB Sensor">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <title>Heartbeat Sensor</title>
 <style>
 /* VOICE: tactical gadget, terse, military hardware
-   IDEA: a rugged handheld heartbeat scanner you hold out in front of you
-   PICTURE: the device itself; green phosphor cone screen, live camera inset
+   IDEA: a rugged handheld heartbeat scanner with a thermal mode, held out in front of you
+   PICTURE: the device itself; phosphor cone radar, or a thermal image with target brackets
    COLOUR and TYPE: olive-black polymer body, phosphor green, one status LED; monospace stencil labels
    LAYOUT: device centred and sized to the phone screen, one hint line below */
 :root{color-scheme:dark;--g:#7dff9a}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var(--g);font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
-.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:26px 12px 12px}
-.device{position:relative;width:min(94vw,430px,calc((100dvh - 110px) * .66));border-radius:26px 26px 44px 44px;background:linear-gradient(160deg,#3d4338,#262a22 38%,#181b16);box-shadow:inset 0 2px 0 #5d6455,inset 0 -8px 14px #0009,inset 2px 0 0 #4a5043,0 24px 50px #000d;padding:16px 18px 16px}
+.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(26px,calc(env(safe-area-inset-top) + 18px)) 12px max(12px,env(safe-area-inset-bottom))}
+.device{position:relative;width:min(94vw,430px,calc((100dvh - 120px) * .66));border-radius:26px 26px 44px 44px;background:linear-gradient(160deg,#3d4338,#262a22 38%,#181b16);box-shadow:inset 0 2px 0 #5d6455,inset 0 -8px 14px #0009,inset 2px 0 0 #4a5043,0 24px 50px #000d;padding:16px 16px 16px}
 .device::before{content:"";position:absolute;top:-16px;right:42px;width:40px;height:20px;border-radius:8px 8px 0 0;background:linear-gradient(#3a4035,#22261f);box-shadow:inset 0 2px 0 #59604f}
 .device::after{content:"";position:absolute;top:-24px;right:56px;width:12px;height:10px;border-radius:3px 3px 0 0;background:#1a1d17}
 .screw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7b8270,#2a2e26 70%);box-shadow:0 1px 0 #0008}
 .screw::after{content:"";position:absolute;left:1px;right:1px;top:4px;height:1px;background:#15170f;transform:rotate(35deg)}
 .s1{top:10px;left:10px}.s2{top:10px;right:10px}.s3{bottom:14px;left:14px}.s4{bottom:14px;right:14px}
-.top{display:flex;justify-content:space-between;align-items:center;margin:0 6px 10px;font-size:11px;color:#9aa58e;letter-spacing:.08em}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 8px 10px;font-size:11px;color:#9aa58e;letter-spacing:.08em}
 .led{width:9px;height:9px;border-radius:50%;background:#3a0b0b;box-shadow:inset 0 1px 1px #000;transition:background .25s,box-shadow .25s}
 .led.on{background:#2fcf5a;box-shadow:0 0 6px #2fcf5a}
+.led.ir{background:#ff6a1a;box-shadow:0 0 7px #ff6a1a}
 .led.err{background:#ff9f0a;box-shadow:0 0 8px #ff9f0a}
 .led.flash{background:#ff3b30;box-shadow:0 0 10px #ff3b30;transition:none}
 .bezel{background:#0b0d0a;border-radius:16px;padding:9px;box-shadow:inset 0 3px 8px #000,0 1px 0 #5d6455}
@@ -33,17 +40,19 @@ body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var
 .screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6))}
 .screen::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(135deg,rgba(255,255,255,.08),transparent 38%)}
-.btns{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px;margin:14px 2px 12px}
-.btn{height:46px;border-radius:10px;border:0;background:linear-gradient(#30352b,#1b1e18);box-shadow:inset 0 1px 0 #4f5646,0 3px 0 #0a0b09,0 5px 9px #0009;color:#9aa58e;font:700 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.btns{display:grid;grid-template-columns:1.1fr .9fr 1.2fr 1fr 1fr;gap:7px;margin:14px 2px 12px}
+.btn{height:46px;border-radius:10px;border:0;background:linear-gradient(#30352b,#1b1e18);box-shadow:inset 0 1px 0 #4f5646,0 3px 0 #0a0b09,0 5px 9px #0009;color:#9aa58e;font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
 .btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #4f5646,0 1px 0 #0a0b09}
 .btn:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 .btn.lit{color:var(--g);text-shadow:0 0 6px var(--g)}
-.btn .val{font-size:10px;opacity:.8}
-.grip{height:clamp(34px,6dvh,70px);border-radius:12px 12px 30px 30px;background:repeating-linear-gradient(0deg,#1b1e18 0 5px,#2b3026 5px 7px);box-shadow:inset 0 3px 6px #000a;display:flex;align-items:center;justify-content:center}
-.grille{width:70px;height:22px;background:radial-gradient(circle,#050605 1.6px,transparent 2px) 0 0/9px 9px}
-.plate{font-size:10px;color:#7f8a73;letter-spacing:.14em;text-align:center;margin-top:8px}
+.btn.hot{color:#ff8a3d;text-shadow:0 0 6px #ff6a1a}
+.btn .val{font-size:10px;opacity:.85}
+.grip{height:clamp(30px,5dvh,64px);border-radius:12px 12px 30px 30px;background:repeating-linear-gradient(0deg,#1b1e18 0 5px,#2b3026 5px 7px);box-shadow:inset 0 3px 6px #000a;display:flex;align-items:center;justify-content:center}
+.grille{width:70px;height:20px;background:radial-gradient(circle,#050605 1.6px,transparent 2px) 0 0/9px 9px}
+.plate{font-size:10px;color:#7f8a73;letter-spacing:.12em;text-align:center;margin-top:8px}
 .hint{font-size:13px;color:#8fa08a;text-align:center;max-width:430px;line-height:1.45}
 .hint b{color:var(--g);font-weight:400}
+.hint a{color:var(--g)}
 #vid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.led{transition:none}}
 </style>
@@ -52,18 +61,19 @@ body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var
 <div class="wrap">
   <div class="device">
     <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
-    <div class="top"><span>PULSE SENSOR</span><span class="led" id="led"></span></div>
+    <div class="top"><span id="title">PULSE SENSOR</span><span class="led" id="led"></span></div>
     <div class="bezel"><div class="screen" id="scr"><canvas id="cv"></canvas></div></div>
     <div class="btns">
       <button class="btn" id="bPwr" aria-label="Power">PWR</button>
-      <button class="btn" id="bRng" aria-label="Cycle range">RNG <span class="val" id="vRng">10</span></button>
-      <button class="btn lit" id="bSnd" aria-label="Toggle sound">SND</button>
-      <button class="btn lit" id="bCam" aria-label="Toggle camera inset">CAM</button>
+      <button class="btn" id="bIr" aria-label="Infrared mode">IR</button>
+      <button class="btn" id="bCtx" aria-label="Range or palette"></button>
+      <button class="btn" id="bCam" aria-label="Camera inset or target brackets"></button>
+      <button class="btn" id="bSnd" aria-label="Toggle sound">SND</button>
     </div>
     <div class="grip"><div class="grille"></div></div>
-    <div class="plate">MK.II · CAMERA + GYRO · CONE 120°</div>
+    <div class="plate">MK.III · CAMERA + GYRO · CONE 120° · IR</div>
   </div>
-  <p class="hint" id="hint">Press <b>PWR</b>, allow camera and motion, then hold the phone upright and sweep the back camera around. People and animals it sees become blips that stay put as you turn.</p>
+  <p class="hint" id="hint">Press <b>PWR</b>, allow camera and motion, then hold the phone upright and sweep the back camera around. <b>IR</b> switches to thermal vision.</p>
 </div>
 <video id="vid" playsinline muted autoplay></video>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
@@ -71,23 +81,32 @@ body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var
 <script>
 {
 const PI=Math.PI, TAU=PI*2, HALF=PI/3;            // 120° display cone
-const PERIOD=2400, SWEEP=1100, BLIP_MS=2200;
+const SWEEP=1100, BLIP_MS=2200, LIVE_MS=1200;
 const RANGES=[5,10,20];
 // typical [height, width] in metres for distance-from-size; width 0 = height only
 const LIVING={person:[1.7,.48],cat:[.3,0],dog:[.6,0],bird:[.2,0],horse:[1.6,0],sheep:[.8,0],cow:[1.4,0],elephant:[3,0],bear:[1.2,0],zebra:[1.4,0],giraffe:[4.5,0]};
 const LONG_FOV=66*PI/180;                          // phone main camera, across the image's long side
 const MEMORY=8000, LEFT_VIEW=1500;
 const LIVE='https://smh4004.github.io/heartbeat-sensor/';
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
+const SEG_MODEL='https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite';
+const HEAT={person:1,cat:.96,dog:.96,bird:.92,cow:.95,horse:.95,sheep:.95,car:.5,bus:.45,motorbike:.55,tv:.5,tvmonitor:.5,train:.4};
+const PALS=[{k:'WHT',n:'WHITE HOT',s:[[0,[0,0,0]],[1,[255,255,255]]]},
+            {k:'IRN',n:'IRONBOW',s:[[0,[0,0,14]],[.25,[46,0,135]],[.45,[150,0,150]],[.62,[232,62,30]],[.8,[255,172,0]],[1,[255,255,228]]]},
+            {k:'BLK',n:'BLACK HOT',s:[[0,[255,255,255]],[1,[0,0,0]]]}];
 
-const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), scr=document.getElementById('scr');
-const led=document.getElementById('led'), hint=document.getElementById('hint'), vid=document.getElementById('vid');
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d'), scr=$('scr'), led=$('led'), hint=$('hint'), vid=$('vid');
 let dpr=1, W=0, H=0;
 let state='off', gen=0, bootLines=[], errLines=[];
-let sound=true, camView=true, rIdx=1, range=RANGES[1];
+let S={rIdx:1,sound:true,cam:true,tgt:true,pal:0,ir:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('hbs')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('hbs',JSON.stringify(S))}catch(e){}};
+let range=RANGES[S.rIdx]||10;
 let model=null, modelP=null, stream=null, wake=null;
 let rawHead=0, heading=0, oriSrc='', lastOri=0, iosOff=null, oriAsked=false;
-let contacts=[], blips=[], dets=[], detAt=0, nextId=1;
-let pulseAt=0, pulseHits=0, prevR=0, lastT=performance.now();
+let contacts=[], blips=[], dets=[], detAt=0, nextId=1, lastN=0;
+let pulseAt=0, period=2400, pulseHits=0, prevR=0, lastT=performance.now();
 let ac=null;
 
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2.5);W=cv.width=Math.round(scr.clientWidth*dpr);H=cv.height=Math.round(scr.clientHeight*dpr)}
@@ -99,14 +118,12 @@ const say=t=>{hint.innerHTML=t};
 /* ---------- audio ---------- */
 function audio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
 function env(g,t,peak,a,d){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
-function ping(){if(!sound||!ac)return;const t=ac.currentTime;
-  for(const [f,v] of [[1680,.09],[3360,.025]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.92,t+.15);env(g,t,v,.004,.16);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)}}
-function thump(t,v){const o=ac.createOscillator(),g=ac.createGain(),o2=ac.createOscillator(),g2=ac.createGain();
-  o.frequency.setValueAtTime(78,t);o.frequency.exponentialRampToValueAtTime(38,t+.16);env(g,t,v,.008,.2);
-  o2.type='triangle';o2.frequency.setValueAtTime(140,t);o2.frequency.exponentialRampToValueAtTime(60,t+.08);env(g2,t,v*.35,.005,.08);
-  o.connect(g).connect(ac.destination);o2.connect(g2).connect(ac.destination);o.start(t);o.stop(t+.3);o2.start(t);o2.stop(t+.15)}
-function heartbeat(v){if(!sound||!ac)return;const t=ac.currentTime;thump(t,v);thump(t+.21,v*.7)}
-function tick(){if(!sound||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=950;env(g,t,.02,.002,.03);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.05)}
+function tone(f,f2,v,t,dur,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);env(g,t,v,.004,dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.05)}
+function ping(){if(!S.sound||!ac)return;const t=ac.currentTime;tone(1680,1545,.09,t,.16);tone(3360,3090,.025,t,.16)}
+function thump(t,v){tone(78,38,v,t,.2);tone(140,60,v*.35,t,.08,'triangle')}
+function heartbeat(v,twice){if(!S.sound||!ac)return;const t=ac.currentTime;thump(t,v);thump(t+.21,v*.7);if(twice){thump(t+.6,v);thump(t+.81,v*.7)}}
+function tick(){if(!S.sound||!ac)return;tone(950,900,.02,ac.currentTime,.03,'square')}
+function lock(){if(!S.sound||!ac)return;const t=ac.currentTime;tone(1200,1250,.05,t,.06,'square');tone(1800,1850,.05,t+.08,.08,'square')}
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
 /* ---------- orientation: which way the back camera points ---------- */
@@ -114,7 +131,7 @@ function onOri(e){
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
   const ios=typeof e.webkitCompassHeading==='number'&&!isNaN(e.webkitCompassHeading);
   const abs=e.type==='deviceorientationabsolute'||e.absolute===true;
-  if(oriSrc==='abs'&&!abs)return;                     // prefer the absolute stream when the phone offers one
+  if(oriSrc==='abs'&&!abs)return;
   oriSrc=abs?'abs':ios?'ios':'rel';
   const r=PI/180,ca=Math.cos(e.alpha*r),sa=Math.sin(e.alpha*r),cb=Math.cos(e.beta*r),sb=Math.sin(e.beta*r),cg=Math.cos(e.gamma*r),sg=Math.sin(e.gamma*r);
   let ex=-(ca*sg+sa*sb*cg), ny=-(sa*sg-ca*sb*cg);     // device -Z (out of the back) in the earth frame
@@ -130,6 +147,7 @@ function askOrientation(){
       DeviceOrientationEvent.requestPermission().then(s=>{if(s==='granted')add()}).catch(()=>{})}else add()}catch(e){}
 }
 const gyroLive=()=>performance.now()-lastOri<1500;
+const northOff=()=>oriSrc==='abs'?0:oriSrc==='ios'&&iosOff!=null?iosOff:null;   // raw frame -> true north
 
 /* ---------- detector ---------- */
 function loadModel(){
@@ -145,21 +163,23 @@ function loadModel(){
   return modelP;
 }
 loadModel().then(m=>{model=m}).catch(()=>{});
+const camF=(vw,vh)=>Math.max(vw,vh)/2/Math.tan(LONG_FOV/2);
 
 function ingest(preds,vw,vh,h0){
-  const now=performance.now(), f=Math.max(vw,vh)/2/Math.tan(LONG_FOV/2);
-  dets=[];detAt=now;
-  const seen=[];
+  const now=performance.now(), f=camF(vw,vh);
+  const nd=[], seen=[];
   for(const p of preds){
     const sz=LIVING[p.class]; if(!sz)continue;
     const [x,y,w,h]=p.bbox;
-    dets.push({x:x/vw,y:y/vh,w:w/vw,h:h/vh});
     let d=sz[0]*f/Math.max(h,1);
     if(sz[1])d=Math.min(d,sz[1]*f/Math.max(w,1));   // cut-off bodies: shoulders give a better estimate
     d=Math.max(.3,Math.min(d,60));
+    nd.push({x:x/vw,y:y/vh,w:w/vw,h:h/vh,cls:p.class,d});
     const b=h0+Math.atan((x+w/2-vw/2)/f);
     seen.push({c:p.class,d,x:Math.sin(b)*d,y:Math.cos(b)*d});
   }
+  dets=nd; detAt=now;
+  if(S.ir&&state==='live'&&nd.length>lastN){lock();buzz(25)} lastN=nd.length;
   const used=new Set();
   for(const s of seen){
     let best=null,bd=Infinity;
@@ -181,33 +201,107 @@ function ingest(preds,vw,vh,h0){
 async function detectLoop(g){
   while(state==='live'&&g===gen){
     if(model&&vid.readyState>=2&&vid.videoWidth){
-      const h0=targetHeading();
+      const h0=rawHead;
       try{const preds=await model.detect(vid,12,.5);if(g!==gen)break;ingest(preds,vid.videoWidth,vid.videoHeight,h0)}catch(e){}
     }
-    await new Promise(r=>setTimeout(r,40));
+    await new Promise(r=>setTimeout(r,S.ir?150:40));  // leave GPU time for the thermal core in IR
   }
 }
-function targetHeading(){return rawHead}
+
+/* ---------- infrared: segmentation makes living things glow ---------- */
+let seg=null, segP=null, segState='', heatIdx=new Float32Array(256), segAt=0, segTs=0, segSeen=0;
+function loadSeg(){
+  if(seg||segP)return;
+  segState='load';
+  segP=(async()=>{
+    const mp=await import(MP+'/vision_bundle.mjs');
+    const files=await mp.FilesetResolver.forVisionTasks(MP+'/wasm');
+    const o=d=>({baseOptions:{modelAssetPath:SEG_MODEL,delegate:d},runningMode:'VIDEO',outputCategoryMask:true,outputConfidenceMasks:false});
+    let s; try{s=await mp.ImageSegmenter.createFromOptions(files,o('GPU'))}catch(e){s=await mp.ImageSegmenter.createFromOptions(files,o('CPU'))}
+    return s;
+  })();
+  segP.then(s=>{seg=s;segState='ok';heatIdx=new Float32Array(256);(s.getLabels()||[]).forEach((l,i)=>{heatIdx[i]=HEAT[String(l).toLowerCase().replace(/[^a-z]/g,'')]||0})})
+      .catch(()=>{segState='fail';segP=null});
+}
+let TW=0,TH=0,tcv=document.createElement('canvas'),tctx=null,lum,hot,segHeat,boxHeat,glow,tmp,T,img,lut=null,lutPal=-1;
+function buildLut(){const st=PALS[S.pal].s,L=new Uint8ClampedArray(768);
+  for(let k=0;k<256;k++){const t=k/255;let j=0;while(j<st.length-2&&t>st[j+1][0])j++;const [t0,c0]=st[j],[t1,c1]=st[j+1],u=(t-t0)/(t1-t0);for(let c=0;c<3;c++)L[k*3+c]=c0[c]+(c1[c]-c0[c])*u}
+  lut=L;lutPal=S.pal}
+function buffers(){
+  const vw=vid.videoWidth,vh=vid.videoHeight; if(!vw)return false;
+  const tw=vw>=vh?160:Math.round(160*vw/vh), th=vw>=vh?Math.round(160*vh/vw):160;
+  if(tw!==TW||th!==TH){TW=tw;TH=th;tcv.width=TW;tcv.height=TH;tctx=tcv.getContext('2d',{willReadFrequently:true});
+    const n=TW*TH;[lum,hot,segHeat,boxHeat,glow,tmp,T]=[0,0,0,0,0,0,0].map(()=>new Float32Array(n));img=tctx.createImageData(TW,TH)}
+  if(lutPal!==S.pal)buildLut();
+  return true;
+}
+function blur(src,dst,w,h,r){                        // separable box blur
+  const n=2*r+1,cl=(v,m)=>v<0?0:v>m?m:v;
+  for(let y=0;y<h;y++){const o=y*w;let s=0;for(let x=-r;x<=r;x++)s+=src[o+cl(x,w-1)];
+    for(let x=0;x<w;x++){tmp[o+x]=s/n;s+=src[o+cl(x+r+1,w-1)]-src[o+cl(x-r,w-1)]}}
+  for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=tmp[cl(y,h-1)*w+x];
+    for(let y=0;y<h;y++){dst[y*w+x]=s/n;s+=tmp[cl(y+r+1,h-1)*w+x]-tmp[cl(y-r,h-1)*w+x]}}
+}
+function runSeg(now){
+  if(!seg||now-segAt<70)return; segAt=now;
+  const ts=Math.max(now,segTs+1); segTs=ts;
+  try{seg.segmentForVideo(vid,ts,res=>{
+    const m=res.categoryMask; if(!m)return;
+    const a=m.getAsUint8Array(),mw=m.width,mh=m.height;
+    for(let y=0;y<TH;y++){const my=Math.min(mh-1,((y+.5)*mh/TH)|0)*mw;
+      for(let x=0;x<TW;x++)segHeat[y*TW+x]=heatIdx[a[my+Math.min(mw-1,((x+.5)*mw/TW)|0)]]}
+    segSeen=now;
+  })}catch(e){}
+}
+function thermal(now){
+  if(!buffers())return false;
+  tctx.drawImage(vid,0,0,TW,TH);
+  const px=tctx.getImageData(0,0,TW,TH).data, n=TW*TH;
+  for(let i=0;i<n;i++)lum[i]=(px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11)/255;
+  runSeg(now);
+  const segOk=seg&&now-segSeen<700;
+  boxHeat.fill(0);
+  if(now-detAt<800)for(const b of dets){              // far or missed bodies: glow from the detector's box
+    const x0=Math.max(0,Math.floor(b.x*TW)),y0=Math.max(0,Math.floor(b.y*TH)),x1=Math.min(TW,Math.ceil((b.x+b.w)*TW)),y1=Math.min(TH,Math.ceil((b.y+b.h)*TH));
+    if(x1<=x0||y1<=y0)continue;
+    if(segOk){let c=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(segHeat[y*TW+x]>.8)c++;if(c/((x1-x0)*(y1-y0))>.15)continue}
+    const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2,ry=(y1-y0)/2,sq=b.cls==='person'?.45:.9,hv=HEAT[b.cls]||.95;
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const u=(x+.5-cx)/rx,v=(y+.5-cy)/ry,e=u*u*1.15+v*v*sq;
+      if(e<1){const i=y*TW+x,val=Math.sqrt(1-e)*.95*hv;if(val>boxHeat[i])boxHeat[i]=val}}
+  }
+  for(let i=0;i<n;i++)hot[i]=Math.max(segOk?segHeat[i]:0,boxHeat[i]);
+  blur(hot,glow,TW,TH,2);
+  const d=img.data;
+  for(let i=0;i<n;i++){
+    let t=Math.max(.05+.22*lum[i],glow[i]*.85,hot[i]*(.7+.22*glow[i]+.07*lum[i]))+(Math.random()-.5)*.03;   // hot core, cooler edges
+    T[i]=T[i]*.35+t*.65;
+    const k=(T[i]<0?0:T[i]>1?255:T[i]*255|0)*3,o=i*4;
+    d[o]=lut[k];d[o+1]=lut[k+1];d[o+2]=lut[k+2];d[o+3]=255;
+  }
+  tctx.putImageData(img,0,0);
+  return true;
+}
 
 /* ---------- power ---------- */
 function fail(lines,g){if(g!==gen)return;state='error';errLines=lines;led.className='led err';stopCam()}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null;if(wake){wake.release().catch(()=>{});wake=null}}
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state==='live')keepAwake()});
+const linkHtml=`<a href="${LIVE}">smh4004.github.io/heartbeat-sensor</a>`;
 
 async function powerOn(){
   askOrientation(); audio();                         // both must start inside the tap
-  const g=++gen; state='boot'; bootLines=['PULSE SENSOR MK.II']; contacts=[]; blips=[];
-  led.className='led on'; document.getElementById('bPwr').classList.add('lit'); buzz(20);
+  const g=++gen; state='boot'; bootLines=['PULSE SENSOR MK.III']; contacts=[]; blips=[]; dets=[];
+  led.className='led on'; $('bPwr').classList.add('lit'); buzz(20);
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     fail(['NO CAMERA ACCESS HERE','OPEN THE HTTPS LINK','IN SAFARI OR CHROME'],g);
-    say('This viewer can\'t reach the camera. Open <a href="'+LIVE+'" style="color:#7dff9a">smh4004.github.io/heartbeat-sensor</a> in <b>Safari</b> or <b>Chrome</b>.');return}
+    say(`This viewer can't reach the camera. Open ${linkHtml} in <b>Safari</b> or <b>Chrome</b>.`);return}
   bootLines.push('CAMERA ........');
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false})}
   catch(e){
     const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
     fail(denied?['CAMERA BLOCKED','ALLOW CAMERA ACCESS','THEN PRESS PWR']:['CAMERA ERROR',String(e&&e.name||'UNKNOWN').toUpperCase()],g);
-    say(denied?'Camera access was refused. Allow it for this site, then press <b>PWR</b>. Inside an app viewer? Open <a href="'+LIVE+'" style="color:#7dff9a">smh4004.github.io/heartbeat-sensor</a> in <b>Safari</b> or <b>Chrome</b>.':'The camera couldn\'t start. Close other apps using it and press <b>PWR</b> again.');return}
+    say(denied?`Camera access was refused. Allow it for this site, then press <b>PWR</b>. Inside an app viewer? Open ${linkHtml} in <b>Safari</b> or <b>Chrome</b>.`:"The camera couldn't start. Close other apps using it and press <b>PWR</b> again.");return}
   if(g!==gen){stream.getTracks().forEach(t=>t.stop());return}
   stream.getVideoTracks()[0].addEventListener('ended',()=>fail(['CAMERA STOPPED','PRESS PWR'],g));
   vid.srcObject=stream; try{await vid.play()}catch(e){}
@@ -219,54 +313,67 @@ async function powerOn(){
   bootLines[bootLines.length-1]='DETECTOR ....... OK';
   bootLines.push(gyroLive()?'GYRO ........... OK':'GYRO ........... NONE');
   bootLines.push('ARMED');
+  if(S.ir)loadSeg();
   keepAwake();
-  setTimeout(()=>{if(g!==gen||state!=='boot')return;state='live';pulseAt=performance.now();detectLoop(g);
-    say(gyroLive()?'Live. Hold the phone upright and sweep the back camera slowly. Blips stay where people are as you turn.':'Live, but no motion sensor data, so blips only track what the camera sees right now.')},700);
+  setTimeout(()=>{if(g!==gen||state!=='boot')return;state='live';pulseAt=performance.now();detectLoop(g);refresh()},700);
 }
-function powerOff(){gen++;state='off';stopCam();contacts=[];blips=[];dets=[];led.className='led';document.getElementById('bPwr').classList.remove('lit')}
+function powerOff(){gen++;state='off';stopCam();contacts=[];blips=[];dets=[];led.className='led';$('bPwr').classList.remove('lit');refresh()}
 
-document.getElementById('bPwr').onclick=()=>{if(state==='off'||state==='error')powerOn();else powerOff()};
-document.getElementById('bRng').onclick=()=>{rIdx=(rIdx+1)%RANGES.length;range=RANGES[rIdx];document.getElementById('vRng').textContent=range;blips=[];tick()};
-document.getElementById('bSnd').onclick=e=>{sound=!sound;e.currentTarget.classList.toggle('lit',sound);audio();if(sound)tick()};
-document.getElementById('bCam').onclick=e=>{camView=!camView;e.currentTarget.classList.toggle('lit',camView);tick()};
-addEventListener('keydown',e=>{if(e.key===' '&&e.target===document.body){e.preventDefault();document.getElementById('bPwr').click()}});
+function refresh(){
+  $('bIr').classList.toggle('hot',S.ir);
+  $('bCtx').innerHTML=S.ir?`PAL <span class="val">${PALS[S.pal].k}</span>`:`RNG <span class="val">${range}</span>`;
+  $('bCam').textContent=S.ir?'TGT':'CAM'; $('bCam').classList.toggle('lit',S.ir?S.tgt:S.cam);
+  $('bSnd').classList.toggle('lit',S.sound);
+  $('title').textContent=S.ir?'THERMAL SIGHT':'PULSE SENSOR';
+  if(state==='live'){led.className='led '+(S.ir?'ir':'on');
+    say(S.ir?'Thermal view. People and animals glow hot; brackets show distance. <b>PAL</b> changes the palette.'
+      :gyroLive()?'Hold the phone upright and sweep slowly. Solid blips are in sight now; hollow ones are where someone was last seen.'
+      :'No motion sensor data, so blips only track what the camera sees right now.')}
+}
+$('bPwr').onclick=()=>{if(state==='off'||state==='error')powerOn();else powerOff()};
+$('bIr').onclick=()=>{S.ir=!S.ir;save();audio();tick();lastN=dets.length;if(S.ir&&state==='live')loadSeg();refresh()};
+$('bCtx').onclick=()=>{if(S.ir){S.pal=(S.pal+1)%PALS.length}else{S.rIdx=(S.rIdx+1)%RANGES.length;range=RANGES[S.rIdx];blips=[]}save();tick();refresh()};
+$('bCam').onclick=()=>{if(S.ir)S.tgt=!S.tgt;else S.cam=!S.cam;save();tick();refresh()};
+$('bSnd').onclick=()=>{S.sound=!S.sound;save();audio();tick();refresh()};
+addEventListener('keydown',e=>{if(e.key===' '&&e.target===document.body){e.preventDefault();$('bPwr').click()}});
+refresh();
 
 /* ---------- pulse ---------- */
+function liveInCone(c){const q=project(c.x,c.y);return q.f>0&&Math.abs(Math.atan2(q.r,q.f))<=HALF}
 function update(now,dt){
-  heading+=angDiff(targetHeading(),heading)*Math.min(1,dt*12);
-  if(state!=='live')return -1;
-  if(now-pulseAt>=PERIOD){pulseAt+=PERIOD*Math.floor((now-pulseAt)/PERIOD);pulseHits=0;prevR=0;ping();led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),110)}
+  heading+=angDiff(rawHead,heading)*Math.min(1,dt*12);
+  if(state!=='live'||S.ir)return -1;
+  if(now-pulseAt>=period){
+    pulseAt=now;pulseHits=0;prevR=0;ping();led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),110);
+    let near=Infinity;for(const c of contacts)if(now-c.seen<LIVE_MS&&liveInCone(c))near=Math.min(near,Math.hypot(c.x,c.y));
+    period=near<3?1500:2400;                         // close contact: the sensor pulses faster
+  }
   const p=(now-pulseAt)/SWEEP; if(p>1)return -1;
   const r=range*Math.sin(p*PI/2);
   let closest=Infinity,fresh=0;
   for(const c of contacts){const d=Math.hypot(c.x,c.y);
-    if(d>prevR&&d<=r&&d<=range){const q=project(c.x,c.y);
-      if(q.f>0&&Math.abs(Math.atan2(q.r,q.f))<=HALF){blips.push({x:c.x,y:c.y,t:now,big:c.cls==='person'});fresh++;closest=Math.min(closest,d)}}}
-  if(fresh){if(!pulseHits){heartbeat(.25+.45*(1-closest/range));buzz([35,140,25])}pulseHits+=fresh}
-  prevR=r;return r;
+    if(d>prevR&&d<=r&&d<=range&&liveInCone(c)){const live=now-c.seen<LIVE_MS;
+      blips.push({x:c.x,y:c.y,t:now,big:c.cls==='person',live});fresh++;if(live)closest=Math.min(closest,d)}}
+  if(fresh&&!pulseHits&&closest<Infinity){const k=1-closest/range;heartbeat(.22+.5*k,closest<2);buzz(closest<2?[70,120,60,250,70,120,60]:[35,140,25])}
+  pulseHits+=fresh; prevR=r; return r;
 }
 
 /* ---------- draw ---------- */
-function label(t,x,y,align,a){ctx.textAlign=align;ctx.fillStyle=`rgba(125,255,154,${a})`;ctx.fillText(t,x,y)}
-function draw(now,sweepR){
-  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#020a05';ctx.fillRect(0,0,W,H);
-  const fs=Math.round(Math.max(10*dpr,W/30));ctx.font=`${fs}px ui-monospace,Menlo,Consolas,monospace`;ctx.textBaseline='middle';
-  if(state==='off'){label('— PRESS PWR —',W/2,H/2,'center',.2+.08*Math.sin(now/500));return}
-  if(state==='error'){errLines.forEach((l,i)=>label(l,W/2,H*.42+i*fs*1.7,'center',i?.7:1));return}
-  if(state==='boot'){bootLines.forEach((l,i)=>label(l+(i===bootLines.length-1&&l.endsWith('.')&&Math.floor(now/300)%2?'.':''),W*.08,H*.2+i*fs*1.7,'left',.85));return}
-
-  const ox=W/2, oy=H*.93, R=Math.min(W*.47/Math.sin(HALF),oy-H*.14), a0=-PI/2-HALF, a1=-PI/2+HALF, pad=W*.045;
+function label(t,x,y,align,a,col){ctx.textAlign=align;ctx.fillStyle=col||`rgba(125,255,154,${a})`;ctx.fillText(t,x,y)}
+function drawRadar(now,sweepR,fs,pad){
+  const ox=W/2, oy=H*.93, R=Math.min(W*.47/Math.sin(HALF),oy-H*.14), a0=-PI/2-HALF, a1=-PI/2+HALF;
   const wedge=(r,s=a0,e=a1)=>{ctx.beginPath();ctx.moveTo(ox,oy);ctx.arc(ox,oy,r,s,e);ctx.closePath()};
   const g=ctx.createRadialGradient(ox,oy,0,ox,oy,R);g.addColorStop(0,'rgba(70,255,130,.13)');g.addColorStop(1,'rgba(70,255,130,.035)');
   wedge(R);ctx.fillStyle=g;ctx.fill();
-  if(vid.videoWidth){                                 // what the camera can actually see right now
-    const f=Math.max(vid.videoWidth,vid.videoHeight)/2/Math.tan(LONG_FOV/2), hv=Math.atan(vid.videoWidth/2/f);
-    wedge(R,-PI/2-hv,-PI/2+hv);ctx.fillStyle='rgba(125,255,154,.06)';ctx.fill()}
+  if(vid.videoWidth){const hv=Math.atan(vid.videoWidth/2/camF(vid.videoWidth,vid.videoHeight));wedge(R,-PI/2-hv,-PI/2+hv);ctx.fillStyle='rgba(125,255,154,.06)';ctx.fill()}
   ctx.lineWidth=dpr;ctx.strokeStyle='rgba(125,255,154,.22)';
   for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(ox,oy,R*i/4,a0,a1);ctx.stroke()}
   for(const k of [-.5,0,.5]){const a=-PI/2+HALF*k;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+Math.cos(a)*R,oy+Math.sin(a)*R);ctx.stroke()}
   ctx.strokeStyle='rgba(125,255,154,.55)';ctx.lineWidth=1.5*dpr;wedge(R);ctx.stroke();
   for(const i of [2,4])label((range*i/4)+'m',ox+fs*.4,oy-R*i/4+fs*.75,'left',.45);
+  const no=northOff();                               // cardinal letters ride the outer arc
+  if(no!=null&&gyroLive())[['N',0],['E',PI/2],['S',PI],['W',PI*1.5]].forEach(([l,b])=>{const rel=angDiff(b-no,heading);
+    if(Math.abs(rel)<=HALF-.05){const a=-PI/2+rel;label(l,ox+Math.cos(a)*(R+fs*.85),oy+Math.sin(a)*(R+fs*.85),'center',l==='N'?.95:.55)}});
 
   ctx.save();wedge(R);ctx.clip();
   if(sweepR>=0){const rp=Math.max(1,sweepR/range*R);
@@ -277,14 +384,16 @@ function draw(now,sweepR){
   const s=W/380;
   for(const b of blips){const age=(now-b.t)/BLIP_MS, al=age<.08?1:Math.pow(1-age,1.4), k=b.big?1:.65;
     const q=project(b.x,b.y), px=ox+q.r/range*R, py=oy-q.f/range*R;
-    const bg=ctx.createRadialGradient(px,py,0,px,py,18*s*k);bg.addColorStop(0,`rgba(190,255,200,${.75*al})`);bg.addColorStop(.35,`rgba(125,255,154,${.35*al})`);bg.addColorStop(1,'rgba(125,255,154,0)');
-    ctx.fillStyle=bg;ctx.beginPath();ctx.arc(px,py,18*s*k,0,TAU);ctx.fill();
-    ctx.fillStyle=`rgba(235,255,238,${al})`;ctx.beginPath();ctx.arc(px,py,4.2*s*k,0,TAU);ctx.fill();
-    if(age<.25){const t=age/.25;ctx.strokeStyle=`rgba(200,255,210,${(1-t)*.8})`;ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(px,py,(5+t*22)*s*k,0,TAU);ctx.stroke()}}
+    if(b.live){
+      const bg=ctx.createRadialGradient(px,py,0,px,py,18*s*k);bg.addColorStop(0,`rgba(190,255,200,${.75*al})`);bg.addColorStop(.35,`rgba(125,255,154,${.35*al})`);bg.addColorStop(1,'rgba(125,255,154,0)');
+      ctx.fillStyle=bg;ctx.beginPath();ctx.arc(px,py,18*s*k,0,TAU);ctx.fill();
+      ctx.fillStyle=`rgba(235,255,238,${al})`;ctx.beginPath();ctx.arc(px,py,4.2*s*k,0,TAU);ctx.fill();
+    }else{ctx.strokeStyle=`rgba(160,255,180,${.6*al})`;ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(px,py,4.5*s*k,0,TAU);ctx.stroke()}
+    if(age<.25){const t=age/.25;ctx.strokeStyle=`rgba(200,255,210,${(1-t)*(b.live?.8:.4)})`;ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(px,py,(5+t*22)*s*k,0,TAU);ctx.stroke()}}
   ctx.restore();
   ctx.fillStyle='rgba(200,255,210,.9)';ctx.beginPath();ctx.moveTo(ox,oy-9*dpr);ctx.lineTo(ox-6*dpr,oy+3*dpr);ctx.lineTo(ox+6*dpr,oy+3*dpr);ctx.closePath();ctx.fill();
 
-  if(camView&&vid.videoWidth){                       // live camera inset with what the detector sees
+  if(S.cam&&vid.videoWidth){                         // live camera inset with what the detector sees
     let pw=W*.26,ph=pw*vid.videoHeight/vid.videoWidth; if(ph>H*.36){ph=H*.36;pw=ph*vid.videoWidth/vid.videoHeight}
     const px=W-pw-pad,py=pad;
     ctx.save();ctx.beginPath();ctx.rect(px,py,pw,ph);ctx.clip();
@@ -293,17 +402,64 @@ function draw(now,sweepR){
     if(now-detAt<700){ctx.strokeStyle='rgba(230,255,232,.95)';ctx.lineWidth=1.5*dpr;for(const d of dets)ctx.strokeRect(px+d.x*pw,py+d.y*ph,d.w*pw,d.h*ph)}
     ctx.restore();ctx.strokeStyle='rgba(125,255,154,.6)';ctx.lineWidth=dpr;ctx.strokeRect(px,py,pw,ph);
   }
-  for(let i=0;i<40;i++){ctx.fillStyle=`rgba(125,255,154,${Math.random()*.12})`;ctx.fillRect(Math.random()*W,Math.random()*H,dpr,dpr)}
-
-  const shown=heading+(oriSrc==='ios'&&iosOff!=null?iosOff:0);
-  const deg=Math.round(((shown%TAU+TAU)%TAU)*180/PI)%360;
+  let near=Infinity;for(const c of contacts)if(now-c.seen<LIVE_MS)near=Math.min(near,Math.hypot(c.x,c.y));
   label('RNG '+range+'M',pad,pad+fs*.6,'left',.8);
   label(gyroLive()?(oriSrc==='rel'?'GYRO REL':'GYRO'):'NO GYRO',pad,pad+fs*2,'left',gyroLive()?.45:.8);
-  label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',.8);
-  const vis=blips.filter(b=>now-b.t<PERIOD).length;
+  if(near<Infinity)label('NEAR '+near.toFixed(1)+'M',pad,pad+fs*3.4,'left',near<3?1:.8,near<3&&Math.floor(now/250)%2?'#e9ffe9':null);
+  const vis=blips.filter(b=>now-b.t<period&&b.live).length;
   label('CNT '+String(vis).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',vis?1:.6);
 }
-function frame(now){const dt=Math.min(.1,(now-lastT)/1000);lastT=now;const r=update(now,dt);draw(now,r);requestAnimationFrame(frame)}
+function drawIR(now,fs,pad){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  const hud='#d8ffe0';
+  ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*dpr;
+  if(thermal(now)){
+    const sc=Math.max(W/TW,H/TH),dw=TW*sc,dh=TH*sc,dx=(W-dw)/2,dy=(H-dh)/2;
+    ctx.shadowBlur=0;ctx.imageSmoothingEnabled=true;ctx.drawImage(tcv,dx,dy,dw,dh);ctx.shadowBlur=3*dpr;
+    if(S.tgt&&now-detAt<800)for(const b of dets){
+      const x=dx+b.x*dw,y=dy+b.y*dh,w=b.w*dw,h=b.h*dh,c=Math.max(6*dpr,Math.min(w,h)*.22);
+      ctx.strokeStyle=hud;ctx.lineWidth=2*dpr;ctx.beginPath();
+      ctx.moveTo(x,y+c);ctx.lineTo(x,y);ctx.lineTo(x+c,y);ctx.moveTo(x+w-c,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+c);
+      ctx.moveTo(x+w,y+h-c);ctx.lineTo(x+w,y+h);ctx.lineTo(x+w-c,y+h);ctx.moveTo(x+c,y+h);ctx.lineTo(x,y+h);ctx.lineTo(x,y+h-c);ctx.stroke();
+      const ly=y-fs*.8>pad+fs*2.6?y-fs*.8:y+h+fs*.9;
+      label((b.cls==='person'?'BIO ':'ANM ')+b.d.toFixed(1)+'M',Math.max(pad,Math.min(x,W-pad-fs*6)),ly,'left',1,hud);
+    }
+  }else label('WARMING UP',W/2,H/2,'center',1,hud);
+  ctx.strokeStyle=hud;ctx.lineWidth=1.5*dpr;const cx=W/2,cy=H/2,a=W*.035,gp=W*.012;   // centre reticle
+  ctx.beginPath();ctx.moveTo(cx-a,cy);ctx.lineTo(cx-gp,cy);ctx.moveTo(cx+gp,cy);ctx.lineTo(cx+a,cy);ctx.moveTo(cx,cy-a);ctx.lineTo(cx,cy-gp);ctx.moveTo(cx,cy+gp);ctx.lineTo(cx,cy+a);ctx.stroke();
+  const bx=W-pad-fs*.6,by=pad+fs*1.4,bh=H*.3,gr=ctx.createLinearGradient(0,by,0,by+bh);   // palette scale
+  if(lut)for(const t of [0,.25,.5,.75,1]){const k=Math.round((1-t)*255)*3;gr.addColorStop(t,`rgb(${lut[k]},${lut[k+1]},${lut[k+2]})`)}
+  ctx.fillStyle=gr;ctx.fillRect(bx,by,fs*.6,bh);ctx.strokeStyle=hud;ctx.lineWidth=dpr;ctx.strokeRect(bx,by,fs*.6,bh);
+  label('H',bx-fs*.4,by+fs*.4,'right',1,hud);label('C',bx-fs*.4,by+bh-fs*.4,'right',1,hud);
+  label('IR · '+PALS[S.pal].n,pad,pad+fs*.6,'left',1,hud);
+  label(segState==='ok'?'BODY MAP':segState==='load'?'BODY MAP LOADING':segState==='fail'?'BOX MODE':'',pad,pad+fs*2,'left',1,'rgba(216,255,224,.6)');
+  const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
+  label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',1,hud);
+  const n=now-detAt<800?dets.length:0;
+  label('TGT '+String(n).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',1,hud);
+  ctx.shadowBlur=0;
+}
+function draw(now,sweepR){
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#020a05';ctx.fillRect(0,0,W,H);
+  const fs=Math.round(Math.max(10*dpr,W/30)), pad=W*.045;
+  ctx.font=`${fs}px ui-monospace,Menlo,Consolas,monospace`;ctx.textBaseline='middle';
+  if(state==='off'){label('— PRESS PWR —',W/2,H/2,'center',.2+.08*Math.sin(now/500));return}
+  if(state==='error'){errLines.forEach((l,i)=>label(l,W/2,H*.42+i*fs*1.7,'center',i?.7:1));return}
+  if(state==='boot'){bootLines.forEach((l,i)=>label(l+(i===bootLines.length-1&&l.endsWith('.')&&Math.floor(now/300)%2?'.':''),W*.08,H*.2+i*fs*1.7,'left',.85));return}
+  if(S.ir)drawIR(now,fs,pad);else{
+    drawRadar(now,sweepR,fs,pad);
+    const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
+    label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',.8);
+  }
+  for(let i=0;i<40;i++){ctx.fillStyle=`rgba(125,255,154,${Math.random()*.12})`;ctx.fillRect(Math.random()*W,Math.random()*H,dpr,dpr)}
+}
+let hintGyro=null;
+function frame(now){
+  const dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  const r=update(now,dt);draw(now,r);
+  if(state==='live'&&hintGyro!==gyroLive()){hintGyro=gyroLive();refresh()}
+  requestAnimationFrame(frame);
+}
 resize();requestAnimationFrame(frame);
 }
 </script>
