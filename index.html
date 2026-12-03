@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#060807">
+<meta name="theme-color" content="#05070a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -16,45 +16,45 @@
 /* VOICE: tactical gadget, terse, military hardware
    IDEA: a rugged handheld scanner with three heads: heartbeat radar, thermal sight, acoustic sonar
    PICTURE: the device itself; phosphor cone radar, thermal image with brackets, or a sonar scope
-   COLOUR and TYPE: olive-black polymer body, phosphor green / thermal orange / sonar cyan; monospace stencil labels
+   COLOUR and TYPE: gunmetal body, everything lit in one blue; monospace stencil labels
    LAYOUT: device centred and sized to the phone screen, two button rows, one hint line below */
-:root{color-scheme:dark;--g:#7dff9a}
+:root{color-scheme:dark;--g:#5aaaff}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{background:radial-gradient(circle at 50% 28%,#1e241f,#060807 72%);color:var(--g);font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
+body{background:radial-gradient(circle at 50% 28%,#1a1f27,#05070a 72%);color:var(--g);font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
 .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(24px,calc(env(safe-area-inset-top) + 16px)) 10px max(10px,env(safe-area-inset-bottom))}
-.device{position:relative;width:min(95vw,430px,calc((100dvh - 150px) * .63));border-radius:26px 26px 44px 44px;background:linear-gradient(160deg,#3d4338,#262a22 38%,#181b16);box-shadow:inset 0 2px 0 #5d6455,inset 0 -8px 14px #0009,inset 2px 0 0 #4a5043,0 24px 50px #000d;padding:16px 14px 14px}
-.device::before{content:"";position:absolute;top:-16px;right:42px;width:40px;height:20px;border-radius:8px 8px 0 0;background:linear-gradient(#3a4035,#22261f);box-shadow:inset 0 2px 0 #59604f}
-.device::after{content:"";position:absolute;top:-24px;right:56px;width:12px;height:10px;border-radius:3px 3px 0 0;background:#1a1d17}
-.screw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7b8270,#2a2e26 70%);box-shadow:0 1px 0 #0008}
-.screw::after{content:"";position:absolute;left:1px;right:1px;top:4px;height:1px;background:#15170f;transform:rotate(35deg)}
+.device{position:relative;width:min(95vw,430px,calc((100dvh - 150px) * .63));border-radius:26px 26px 44px 44px;background:linear-gradient(160deg,#383e46,#23272d 38%,#16191d);box-shadow:inset 0 2px 0 #59616c,inset 0 -8px 14px #0009,inset 2px 0 0 #474e57,0 24px 50px #000d;padding:16px 14px 14px}
+.device::before{content:"";position:absolute;top:-16px;right:42px;width:40px;height:20px;border-radius:8px 8px 0 0;background:linear-gradient(#363c44,#202429);box-shadow:inset 0 2px 0 #555d68}
+.device::after{content:"";position:absolute;top:-24px;right:56px;width:12px;height:10px;border-radius:3px 3px 0 0;background:#181b1f}
+.screw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7a8290,#282c32 70%);box-shadow:0 1px 0 #0008}
+.screw::after{content:"";position:absolute;left:1px;right:1px;top:4px;height:1px;background:#121418;transform:rotate(35deg)}
 .s1{top:10px;left:10px}.s2{top:10px;right:10px}.s3{bottom:14px;left:14px}.s4{bottom:14px;right:14px}
-.top{display:flex;justify-content:space-between;align-items:center;margin:0 10px 10px;font-size:11px;color:#9aa58e;letter-spacing:.08em}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 10px 10px;font-size:11px;color:#9aa6b4;letter-spacing:.08em}
 .led{width:9px;height:9px;border-radius:50%;background:#3a0b0b;box-shadow:inset 0 1px 1px #000;transition:background .25s,box-shadow .25s}
-.led.on{background:#2fcf5a;box-shadow:0 0 6px #2fcf5a}
-.led.ir{background:#ff6a1a;box-shadow:0 0 7px #ff6a1a}
-.led.son{background:#4fd8ff;box-shadow:0 0 7px #4fd8ff}
+.led.on{background:#3d8cff;box-shadow:0 0 6px #3d8cff}
+.led.ir{background:#3d8cff;box-shadow:0 0 7px #3d8cff}
+.led.son{background:#3d8cff;box-shadow:0 0 7px #3d8cff}
 .led.err{background:#ff9f0a;box-shadow:0 0 8px #ff9f0a}
-.led.flash{background:#ff3b30;box-shadow:0 0 10px #ff3b30;transition:none}
-.bezel{background:#0b0d0a;border-radius:16px;padding:9px;box-shadow:inset 0 3px 8px #000,0 1px 0 #5d6455}
+.led.flash{background:#d6e9ff;box-shadow:0 0 12px #8fc4ff;transition:none}
+.bezel{background:#0a0c0f;border-radius:16px;padding:9px;box-shadow:inset 0 3px 8px #000,0 1px 0 #59616c}
 .screen{position:relative;width:100%;aspect-ratio:1/1;border-radius:9px;overflow:hidden;background:#010614}
 .screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6))}
 .screen::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(135deg,rgba(255,255,255,.08),transparent 38%)}
 .btns{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px;margin:13px 2px 11px}
 .btns .q{grid-column:span 3}.btns .t{grid-column:span 4}
-.btn{height:44px;border-radius:10px;border:0;background:linear-gradient(#30352b,#1b1e18);box-shadow:inset 0 1px 0 #4f5646,0 3px 0 #0a0b09,0 5px 9px #0009;color:#9aa58e;font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
-.btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #4f5646,0 1px 0 #0a0b09}
+.btn{height:44px;border-radius:10px;border:0;background:linear-gradient(#2e333a,#1a1d21);box-shadow:inset 0 1px 0 #4b525c,0 3px 0 #090a0c,0 5px 9px #0009;color:#9aa6b4;font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #4b525c,0 1px 0 #090a0c}
 .btn:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 .btn.lit{color:var(--g);text-shadow:0 0 6px var(--g)}
-.btn.hot{color:#ff8a3d;text-shadow:0 0 6px #ff6a1a}
-.btn.cold{color:#6ee6ff;text-shadow:0 0 6px #4fd8ff}
+.btn.hot{color:var(--g);text-shadow:0 0 6px var(--g)}
+.btn.cold{color:var(--g);text-shadow:0 0 6px var(--g)}
 .btn.dim{opacity:.45}
 .btn .val{font-size:10px;opacity:.85}
-.grip{height:clamp(22px,3.5dvh,56px);border-radius:12px 12px 30px 30px;background:repeating-linear-gradient(0deg,#1b1e18 0 5px,#2b3026 5px 7px);box-shadow:inset 0 3px 6px #000a;display:flex;align-items:center;justify-content:center}
-.grille{width:70px;height:16px;background:radial-gradient(circle,#050605 1.6px,transparent 2px) 0 0/9px 9px}
-.plate{font-size:10px;color:#7f8a73;letter-spacing:.1em;text-align:center;margin-top:8px}
-.hint{font-size:13px;color:#8fa08a;text-align:center;max-width:430px;line-height:1.45}
+.grip{height:clamp(22px,3.5dvh,56px);border-radius:12px 12px 30px 30px;background:repeating-linear-gradient(0deg,#1a1d21 0 5px,#2a2f36 5px 7px);box-shadow:inset 0 3px 6px #000a;display:flex;align-items:center;justify-content:center}
+.grille{width:70px;height:16px;background:radial-gradient(circle,#040506 1.6px,transparent 2px) 0 0/9px 9px}
+.plate{font-size:10px;color:#7d8794;letter-spacing:.1em;text-align:center;margin-top:8px}
+.hint{font-size:13px;color:#8c99a8;text-align:center;max-width:430px;line-height:1.45}
 .hint b{color:var(--g);font-weight:400}
 .hint a{color:var(--g)}
 #vid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
@@ -98,7 +98,8 @@ const LIVE='https://smh4004.github.io/heartbeat-sensor/';
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
 const SEG_MODEL='https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite';
 const HEAT={person:1,cat:.96,dog:.96,bird:.92,cow:.95,horse:.95,sheep:.95,car:.5,bus:.45,motorbike:.55,tv:.5,tvmonitor:.5,train:.4};
-const PALS=[{k:'WHT',n:'WHITE HOT',s:[[0,[0,0,0]],[1,[255,255,255]]]},
+const PALS=[{k:'BLU',n:'BLUE HOT',s:[[0,[0,3,14]],[.35,[8,45,120]],[.65,[40,120,235]],[.85,[140,200,255]],[1,[240,248,255]]]},
+            {k:'WHT',n:'WHITE HOT',s:[[0,[0,0,0]],[1,[255,255,255]]]},
             {k:'IRN',n:'IRONBOW',s:[[0,[0,0,14]],[.25,[46,0,135]],[.45,[150,0,150]],[.62,[232,62,30]],[.8,[255,172,0]],[1,[255,255,228]]]},
             {k:'BLK',n:'BLACK HOT',s:[[0,[255,255,255]],[1,[0,0,0]]]}];
 
@@ -623,7 +624,7 @@ function drawRadar(now,sweepR,fs,pad){
 }
 function drawIR(now,fs,pad){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
-  const hud='#d8ffe0';
+  const hud='#d8ebff';
   ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*dpr;
   if(thermal(now)){
     const vw=vid.videoWidth,vh=vid.videoHeight,v=tv,sc=Math.max(W/TW,H/TH),dw=TW*sc,dh=TH*sc,dx=(W-dw)/2,dy=(H-dh)/2;
@@ -644,15 +645,15 @@ function drawIR(now,fs,pad){
   ctx.fillStyle=gr;ctx.fillRect(bx,by,fs*.6,bh);ctx.strokeStyle=hud;ctx.lineWidth=dpr;ctx.strokeRect(bx,by,fs*.6,bh);
   label('H',bx-fs*.4,by+fs*.4,'right',1,hud);label('C',bx-fs*.4,by+bh-fs*.4,'right',1,hud);
   label('IR · '+PALS[S.pal].n+' · '+zoomNow().n,pad,pad+fs*.6,'left',1,hud);
-  label(segState==='ok'?'BODY MAP':segState==='load'?'BODY MAP LOADING':segState==='fail'?'BOX MODE':'',pad,pad+fs*2,'left',1,'rgba(216,255,224,.6)');
+  label(segState==='ok'?'BODY MAP':segState==='load'?'BODY MAP LOADING':segState==='fail'?'BOX MODE':'',pad,pad+fs*2,'left',1,'rgba(216,235,255,.6)');
   const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
   label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',1,hud);
   label('TGT '+String(now-detAt<800?dets.length:0).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',1,hud);
   ctx.shadowBlur=0;
 }
 function drawSonar(now,fs,pad){
-  const s=sonar, col=a=>`rgba(110,230,255,${a})`;
-  ctx.fillStyle='#01080b';ctx.fillRect(0,0,W,H);
+  const s=sonar, col=a=>`rgba(90,170,255,${a})`;
+  ctx.fillStyle='#010614';ctx.fillRect(0,0,W,H);
   const cx=W/2, cy=H*.42, R=Math.min(W*.42,H*.31), toP=r=>r/SON.maxR*R, at=(rel,r)=>[cx+Math.sin(rel)*toP(r),cy-Math.cos(rel)*toP(r)];
   const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,col(.1));g.addColorStop(1,col(.02));
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.fill();
@@ -675,7 +676,7 @@ function drawSonar(now,fs,pad){
     if(c){                                           // direction confirmed by the camera: a real blip
       const rel=angDiff(Math.atan2(c.x,c.y),heading),[x,y]=at(rel,t.r),bg=ctx.createRadialGradient(x,y,0,x,y,16*dpr);
       bg.addColorStop(0,col(.85*al));bg.addColorStop(1,col(0));ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y,16*dpr,0,TAU);ctx.fill();
-      ctx.fillStyle=`rgba(235,252,255,${al})`;ctx.beginPath();ctx.arc(x,y,4.5*dpr,0,TAU);ctx.fill();
+      ctx.fillStyle=`rgba(235,245,255,${al})`;ctx.beginPath();ctx.arc(x,y,4.5*dpr,0,TAU);ctx.fill();
       label(t.r.toFixed(1)+'M',x+fs*.7,y-fs*.7,'left',1,col(.95));
       if(arrow){const ux=(x-cx)/Math.max(1,Math.hypot(x-cx,y-cy)),uy=(y-cy)/Math.max(1,Math.hypot(x-cx,y-cy)),ax=x+ux*arrow*14*dpr,ay=y+uy*arrow*14*dpr;
         ctx.strokeStyle=col(.95);ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(x+ux*arrow*6*dpr,y+uy*arrow*6*dpr);ctx.lineTo(ax,ay);ctx.stroke()}
