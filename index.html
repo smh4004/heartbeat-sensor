@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="HB Sensor">
+<meta name="apple-mobile-web-app-title" content="Evil BGL Tracker">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>Heartbeat Sensor</title>
+<title>Evil BGL Tracker</title>
 <style>
 /* VOICE: tactical gadget, terse, military hardware
    IDEA: a rugged handheld scanner with three heads: heartbeat radar, thermal sight, acoustic sonar
@@ -65,7 +65,7 @@ body{background:radial-gradient(circle at 50% 28%,#1a1f27,#05070a 72%);color:var
 <div class="wrap">
   <div class="device">
     <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
-    <div class="top"><span id="title">PULSE SENSOR</span><span class="led" id="led"></span></div>
+    <div class="top"><span id="title">EVIL BGL TRACKER</span><span class="led" id="led"></span></div>
     <div class="bezel"><div class="screen" id="scr"><canvas id="cv"></canvas></div></div>
     <div class="btns">
       <button class="btn q" id="bPwr" aria-label="Power">PWR</button>
@@ -77,7 +77,7 @@ body{background:radial-gradient(circle at 50% 28%,#1a1f27,#05070a 72%);color:var
       <button class="btn t" id="bSnd" aria-label="Toggle sound">SND</button>
     </div>
     <div class="grip"><div class="grille"></div></div>
-    <div class="plate">MK.V · CAMERA · GYRO · IR · RANGING SONAR</div>
+    <div class="plate">EVIL BGL TRACKER · IR GUT INSPECTION · SONAR</div>
   </div>
   <p class="hint" id="hint">Press <b>PWR</b>, allow camera and motion, then hold the phone upright and sweep the back camera around. <b>MODE</b> switches between heartbeat radar, thermal and sonar.</p>
 </div>
@@ -92,7 +92,7 @@ const RANGES=[5,10,20,40];
 // typical [height, width] in metres for distance-from-size; width 0 = height only
 const LIVING={person:[1.7,.48],cat:[.3,0],dog:[.6,0],bird:[.2,0],horse:[1.6,0],sheep:[.8,0],cow:[1.4,0],elephant:[3,0],bear:[1.2,0],zebra:[1.4,0],giraffe:[4.5,0]};
 const LENS={wide:66,tele:24};                       // degrees across the image's long side: main camera, 3× telephoto
-const MODES=['hb','ir','son'], MODE_K={hb:'HB',ir:'IR',son:'SON'};
+const MODES=['hb','ir','son'], MODE_K={hb:'BGL',ir:'GUT',son:'SON'};
 const SENS=[{k:'LOW',t:6},{k:'MED',t:3.5},{k:'HIGH',t:2.5}];   // sonar: echo change vs the room's normal
 const LIVE='https://smh4004.github.io/heartbeat-sensor/';
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35';
@@ -116,7 +116,7 @@ let model=null, modelP=null, stream=null, wake=null, camToken=0, lenses={wide:nu
 let rawHead=0, rawPitch=null, heading=0, oriSrc='', lastOri=0, iosOff=null, oriAsked=false, headRate=0, lastRaw=0;
 let contacts=[], blips=[], dets=[], detAt=0, nextId=1, lastN=0, tileI=0, tileDets=[], cal=null;
 let pulseAt=0, period=2400, pulseHits=0, prevR=0, lastT=performance.now();
-let ac=null, scans=0, scanRate=0, scanAt=0;
+let ac=null, scans=0, scanRate=0, scanAt=0, warnAt=-1e9, lastP=0;
 
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2.5);W=cv.width=Math.round(scr.clientWidth*dpr);H=cv.height=Math.round(scr.clientHeight*dpr)}
 const ro=new ResizeObserver(resize); ro.observe(scr);
@@ -249,7 +249,8 @@ function ingest(boxes,vw,vh,h0,p0){
     else{const c={id:nextId++,cls:s.c,b:s.b,d:s.d,dh:[s.d],x:s.x,y:s.y,seen:now,hits:1};contacts.push(c);used.add(c)}
   }
   dets=nd; detAt=now;
-  const nOk=nd.filter(d=>d.ok).length;
+  const nOk=nd.filter(d=>d.ok).length, nP=nd.filter(d=>d.ok&&d.cls==='person').length;
+  if(state==='live'&&nP>lastP)trollAlert(now); lastP=nP;   // TROLL: new person on screen
   if(S.mode==='ir'&&state==='live'&&nOk>lastN){lock();buzz(25)} lastN=nOk;
   const halfView=Math.atan((v.sw/2)/f);
   contacts=contacts.filter(c=>{
@@ -457,7 +458,7 @@ function sonarStep(now){
   const conf=s.tracks.filter(t=>t.hits>=2&&t.seen===now);   // a ring needs two hits in a row
   s.st=conf.length?'motion':'quiet';
   s.hist.push({t:now,d:conf.map(t=>({r:t.r,v:t.snr}))});while(s.hist.length&&now-s.hist[0].t>12000)s.hist.shift();
-  if(conf.length&&now-s.hit>1500){s.hit=now;const r=conf[0].r;heartbeat(.25+.35*clamp(1-r/SON.maxR,0,1),r<1.2);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
+  if(conf.length&&now-s.hit>1500){s.hit=now;trollAlert(now);const r=conf[0].r;heartbeat(.25+.35*clamp(1-r/SON.maxR,0,1),r<1.2);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
 }
 const camMatch=(t,now)=>{let best=null,bd=1e9;for(const c of contacts){if(!ok(c)||now-c.seen>3000)continue;const e=Math.abs(Math.hypot(c.x,c.y)-t.r);if(e<Math.max(.5,.3*t.r)&&e<bd){bd=e;best=c}}return best};
 
@@ -470,7 +471,7 @@ const linkHtml=`<a href="${LIVE}">smh4004.github.io/heartbeat-sensor</a>`;
 
 async function powerOn(){
   askOrientation(); audio();                         // both must start inside the tap
-  S.zoom=0; const g=++gen; state='boot'; bootLines=['SENSOR MK.V']; contacts=[]; blips=[]; dets=[]; cal=null;
+  S.zoom=0; const g=++gen; state='boot'; bootLines=['EVIL BGL TRACKER']; contacts=[]; blips=[]; dets=[]; cal=null;
   led.className='led on'; $('bPwr').classList.add('lit'); buzz(20);
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     fail(['NO CAMERA ACCESS HERE','OPEN THE HTTPS LINK','IN SAFARI OR CHROME'],g);
@@ -512,9 +513,9 @@ function refresh(){
   $('bCam').classList.toggle('lit',m==='ir'?S.tgt:m==='hb'&&S.cam);
   $('bCal').classList.toggle('lit',!!cal&&cal.step!=='done'); $('bCal').classList.toggle('dim',m==='son');
   $('bSnd').classList.toggle('lit',S.sound);
-  $('title').textContent=m==='ir'?'THERMAL SIGHT':m==='son'?'ACOUSTIC SONAR':'PULSE SENSOR';
+  $('title').textContent=m==='ir'?'IR GUT INSPECTION':m==='son'?'EVIL BGL SONAR':'EVIL BGL TRACKER';
   if(state==='live'){led.className='led '+(m==='ir'?'ir':m==='son'?'son':'on');
-    say(m==='ir'?'Thermal view. People and animals glow hot; brackets show distance. <b>PAL</b> changes the palette.'
+    say(m==='ir'?'Infrared gut inspection. Point it at a target and it scans what is in their stomach.'
       :m==='son'?'Turn the volume up, set the phone down or hold it still. Rings show how far away something is moving, even behind paper or curtains. A ring becomes a blip with a direction when the camera sees that person too. <b>ZERO</b> relearns the room.'
       :gyroLive()?'Sweep slowly. Solid blips are in sight now, hollow ones are last seen. <b>ZOOM</b> for distance, <b>CAL</b> to calibrate.'
       :'No motion sensor data, so blips only track what the camera sees right now.')}
@@ -637,13 +638,15 @@ function drawIR(now,fs,pad){
   if(thermal(now)){
     const vw=vid.videoWidth,vh=vid.videoHeight,v=tv,sc=Math.max(W/TW,H/TH),dw=TW*sc,dh=TH*sc,dx=(W-dw)/2,dy=(H-dh)/2;
     ctx.shadowBlur=0;ctx.imageSmoothingEnabled=true;ctx.drawImage(tcv,dx,dy,dw,dh);ctx.shadowBlur=3*dpr;
+    let gutN=0;
     if(S.tgt&&now-detAt<800)for(const b of dets){if(!b.ok)continue;
       const x=dx+(b.x*vw-v.sx)/v.sw*dw,y=dy+(b.y*vh-v.sy)/v.sh*dh,w=b.w*vw/v.sw*dw,h=b.h*vh/v.sh*dh,c=Math.max(6*dpr,Math.min(w,h)*.22);
       ctx.strokeStyle=hud;ctx.lineWidth=2*dpr;ctx.beginPath();
       ctx.moveTo(x,y+c);ctx.lineTo(x,y);ctx.lineTo(x+c,y);ctx.moveTo(x+w-c,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+c);
       ctx.moveTo(x+w,y+h-c);ctx.lineTo(x+w,y+h);ctx.lineTo(x+w-c,y+h);ctx.moveTo(x+c,y+h);ctx.lineTo(x,y+h);ctx.lineTo(x,y+h-c);ctx.stroke();
       const ly=y-fs*.8>pad+fs*2.6?y-fs*.8:y+h+fs*.9;
-      label((b.cls==='person'?'BIO ':'ANM ')+b.d.toFixed(1)+'M',clamp(x,pad,W-pad-fs*6),ly,'left',1,hud);
+      label((b.cls==='person'?'BGL ':'ANM ')+b.d.toFixed(1)+'M',clamp(x,pad,W-pad-fs*6),ly,'left',1,hud);
+      if(b.cls==='person')drawGut(now,x,y,w,h,fs,pad,gutN++);
     }
   }else label('WARMING UP',W/2,H/2,'center',1,hud);
   ctx.strokeStyle=hud;ctx.lineWidth=1.5*dpr;const cx=W/2,cy=H/2,a=W*.035,gp=W*.012;   // centre reticle
@@ -652,7 +655,7 @@ function drawIR(now,fs,pad){
   if(lut)for(const t of [0,.25,.5,.75,1]){const k=Math.round((1-t)*255)*3;gr.addColorStop(t,`rgb(${lut[k]},${lut[k+1]},${lut[k+2]})`)}
   ctx.fillStyle=gr;ctx.fillRect(bx,by,fs*.6,bh);ctx.strokeStyle=hud;ctx.lineWidth=dpr;ctx.strokeRect(bx,by,fs*.6,bh);
   label('H',bx-fs*.4,by+fs*.4,'right',1,hud);label('C',bx-fs*.4,by+bh-fs*.4,'right',1,hud);
-  label('IR · '+PALS[S.pal].n+' · '+zoomNow().n,pad,pad+fs*.6,'left',1,hud);
+  label('IR GUT INSPECTION · '+PALS[S.pal].k,pad,pad+fs*.6,'left',1,hud);
   label(segState==='ok'?'BODY MAP':segState==='load'?'BODY MAP LOADING':segState==='fail'?'BOX MODE':'',pad,pad+fs*2,'left',1,'rgba(216,235,255,.6)');
   const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
   label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',1,hud);
@@ -709,6 +712,34 @@ function drawSonar(now,fs,pad){
   label(st,W/2,cy+R+fs*1.3,'center',1,col(lead&&Math.floor(now/250)%2?1:.8));
   label(lead?(lead.c?'DIRECTION: CAMERA CONFIRMED':'RING = DIRECTION UNKNOWN'):'0.3–4 M · ALL AROUND',W/2,H-pad-fs*.4,'center',1,col(.5));
 }
+/* ---------- TROLL build: gut scans and the warning banner (revert: branch real-version) ---------- */
+const GUT=['3 HOT POCKETS','1 WHOLE PIZZA','14 CHICKEN NUGGETS','GAS LEVEL: CRITICAL','UNIDENTIFIED BEANS','2 GALLONS OF SODA','A SINGLE GRAPE','MYSTERY MEAT','HALF A BURRITO','100% HOT CHEETOS','GUMMY BEARS (47)','FORBIDDEN TACO'];
+function drawGut(now,x,y,w,h,fs,pad,i){
+  const gx=x+w*.27,gy=y+h*.38,gw=w*.46,gh=Math.max(h*.24,8*dpr),hot='#ff6a5a',ph=((now/3200)+i*.37)%1;
+  ctx.setLineDash([5*dpr,4*dpr]);ctx.strokeStyle=hot;ctx.lineWidth=2*dpr;ctx.strokeRect(gx,gy,gw,gh);ctx.setLineDash([]);
+  const sy=gy+gh*((now/700+i*.3)%1);ctx.strokeStyle='rgba(255,106,90,.85)';ctx.beginPath();ctx.moveTo(gx,sy);ctx.lineTo(gx+gw,sy);ctx.stroke();   // scan line
+  const txt=ph<.35?'GUT SCAN: ANALYZING'+'.'.repeat(1+Math.floor(now/300)%3):'GUT: '+GUT[(Math.floor(now/3200)+i*5)%GUT.length];
+  ctx.font=`bold ${Math.round(fs*.85)}px ui-monospace,Menlo,Consolas,monospace`;
+  const tw=ctx.measureText(txt).width,tx=clamp(gx+gw/2-tw/2,pad,W-pad-tw),ty=Math.min(gy+gh+fs*.9,H-pad-fs*1.6);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(tx-4*dpr,ty-fs*.55,tw+8*dpr,fs*1.1);
+  label(txt,tx,ty,'left',1,hot);
+  ctx.font=`${fs}px ui-monospace,Menlo,Consolas,monospace`;
+}
+function siren(){if(!S.sound||!ac)return;const t=ac.currentTime;for(let i=0;i<3;i++){tone(650,1150,.06,t+i*.5,.24,'square');tone(1150,650,.06,t+i*.5+.25,.24,'square')}}
+function trollAlert(now){if(now-warnAt<6000)return;warnAt=now;siren();buzz([200,100,200,100,200]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),1500)}
+function drawWarn(now,fs){
+  const t=now-warnAt,bh=H*.26,by=H*.5-bh/2,on=Math.floor(t/300)%2===0;
+  ctx.fillStyle=on?'rgba(150,0,0,.85)':'rgba(90,0,0,.8)';ctx.fillRect(0,by,W,bh);
+  for(let x=-bh;x<W+bh;x+=fs*1.6){ctx.fillStyle='rgba(255,210,0,.85)';                // hazard stripes
+    for(const yy of [by,by+bh-fs*.5]){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+fs*.8,yy);ctx.lineTo(x+fs*.8+fs*.5,yy+fs*.5);ctx.lineTo(x+fs*.5,yy+fs*.5);ctx.closePath();ctx.fill()}}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=on?'#ffffff':'#ffb3ad';
+  ctx.font=`bold ${Math.round(fs*1.6)}px ui-monospace,Menlo,Consolas,monospace`;ctx.fillText('!! WARNING !!',W/2,by+bh*.36);
+  const msg='NORTH KOREAN ESCAPEE DETECTED';let f=fs*1.15;
+  ctx.font=`bold ${f}px ui-monospace,Menlo,Consolas,monospace`;
+  while(ctx.measureText(msg).width>W*.92&&f>8){f*=.92;ctx.font=`bold ${f}px ui-monospace,Menlo,Consolas,monospace`}
+  ctx.fillText(msg,W/2,by+bh*.66);
+  ctx.font=`${fs}px ui-monospace,Menlo,Consolas,monospace`;
+}
 function drawCal(now,fs){
   const lines=cal.step==='wait'?['CALIBRATE',`STAND SOMEONE ${cal.d} M AWAY`,'WHOLE BODY IN VIEW','THEN PRESS CAL']:cal.step==='sample'?['MEASURING','HOLD STILL']:cal.msg;
   const bh=fs*1.7*lines.length+fs, by=H*.5-bh/2;
@@ -730,6 +761,7 @@ function draw(now,sweepR){
     label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',.8);
   }
   if(cal&&S.mode!=='son')drawCal(now,fs);
+  if(state==='live'&&now-warnAt<3600)drawWarn(now,fs);
   for(let i=0;i<40;i++){ctx.fillStyle=`rgba(90,170,255,${Math.random()*.12})`;ctx.fillRect(Math.random()*W,Math.random()*H,dpr,dpr)}
 }
 let hintGyro=null;
