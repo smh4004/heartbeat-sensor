@@ -164,6 +164,8 @@ const northOff=()=>oriSrc==='abs'?0:oriSrc==='ios'&&iosOff!=null?iosOff:null;
 const zoomList=()=>lenses.tele?[{l:'wide',c:1,n:'1×'},{l:'tele',c:1,n:'3×'},{l:'tele',c:2,n:'6×'}]:[{l:'wide',c:1,n:'1×'},{l:'wide',c:2,n:'2×'},{l:'wide',c:3,n:'3×'}];
 const zoomNow=()=>{const L=zoomList();if(S.zoom>=L.length)S.zoom=0;return L[S.zoom]};
 function view(vw,vh){const c=zoomNow().c,sw=vw/c,sh=vh/c;return{sx:(vw-sw)/2,sy:(vh-sh)/2,sw,sh}}
+const median=a=>{const t=a.slice().sort((x,y)=>x-y);return t[t.length>>1]};
+const ok=c=>c.hits>=2;                             // a contact counts once it has been seen twice
 const focalBase=(vw,vh)=>Math.max(vw,vh)/2/Math.tan(LENS[curLens]*D2R/2);
 const focal=(vw,vh)=>focalBase(vw,vh)*(S.k[curLens]||1);
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -199,11 +201,11 @@ function loadModel(){
 }
 loadModel().then(m=>{model=m}).catch(()=>{});
 const work=document.createElement('canvas'), wctx=work.getContext('2d');
-async function detectRegion(sx,sy,sw,sh){            // run the detector on part of the frame, boxes back in frame pixels
+async function detectRegion(sx,sy,sw,sh,tile){            // run the detector on part of the frame, boxes back in frame pixels
   const sc=Math.min(1,480/Math.max(sw,sh)); work.width=Math.max(1,Math.round(sw*sc)); work.height=Math.max(1,Math.round(sh*sc));
   wctx.drawImage(vid,sx,sy,sw,sh,0,0,work.width,work.height);
   const p=await model.detect(work,12,.5);
-  return p.map(q=>({cls:q.class,x:sx+q.bbox[0]/sc,y:sy+q.bbox[1]/sc,w:q.bbox[2]/sc,h:q.bbox[3]/sc}));
+  return p.map(q=>({cls:q.class,score:q.score,tile:!!tile,x:sx+q.bbox[0]/sc,y:sy+q.bbox[1]/sc,w:q.bbox[2]/sc,h:q.bbox[3]/sc}));
 }
 function overlap(a,b){const ix=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),iy=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));return ix*iy/Math.max(1,Math.min(a.w*a.h,b.w*b.h))}
 function distanceOf(b,vw,vh,f,pitch){
@@ -222,17 +224,16 @@ function ingest(boxes,vw,vh,h0,p0){
   const nd=[], seen=[];
   for(const b of boxes){
     if(!LIVING[b.cls])continue;
-    const d=distanceOf(b,vw,vh,f,p0);
-    nd.push({x:b.x/vw,y:b.y/vh,w:b.w/vw,h:b.h/vh,cls:b.cls,d});
+    if(b.score!=null&&b.score<(b.cls==='person'?.5:.6)+(b.tile?.1:0))continue;   // animals and fine-scan quarters need more confidence
+    const d=distanceOf(b,vw,vh,f,p0), det={x:b.x/vw,y:b.y/vh,w:b.w/vw,h:b.h/vh,cls:b.cls,d,ok:false};
+    nd.push(det);
     const br=h0+Math.atan((b.x+b.w/2-vw/2)/f);
-    seen.push({c:b.cls,d,x:Math.sin(br)*d,y:Math.cos(br)*d});
+    seen.push({c:b.cls,d,b:br,x:Math.sin(br)*d,y:Math.cos(br)*d,det});
   }
   if(cal&&cal.step==='sample'){                       // calibration: biggest whole person in view
     const p=boxes.filter(b=>b.cls==='person'&&b.y>vh*.01&&b.y+b.h<vh*.97).sort((a,b)=>b.h-a.h)[0];
     if(p)cal.samples.push({h:p.h,feet:p.y+p.h,pitch:p0,vw,vh,fb:focalBase(vw,vh)});
   }
-  dets=nd; detAt=now;
-  if(S.mode==='ir'&&state==='live'&&nd.length>lastN){lock();buzz(25)} lastN=nd.length;
   const used=new Set();
   for(const s of seen){
     let best=null,bd=Infinity;
@@ -241,12 +242,18 @@ function ingest(boxes,vw,vh,h0,p0){
       const dd=Math.hypot(c.x-s.x,c.y-s.y);
       if(dd<Math.max(1.2,.35*s.d)&&dd<bd){bd=dd;best=c}
     }
-    if(best){best.x+=(s.x-best.x)*.55;best.y+=(s.y-best.y)*.55;best.seen=now;best.cls=s.c;used.add(best)}
-    else{const c={id:nextId++,cls:s.c,x:s.x,y:s.y,seen:now};contacts.push(c);used.add(c)}
+    if(best){
+      best.dh.push(s.d);if(best.dh.length>5)best.dh.shift();best.d=median(best.dh);   // median of recent readings: steady distance
+      best.b+=angDiff(s.b,best.b)*.5;best.x=Math.sin(best.b)*best.d;best.y=Math.cos(best.b)*best.d;
+      if(now-best.seen<1500)best.hits++;best.seen=now;best.cls=s.c;used.add(best);s.det.d=best.d;s.det.ok=best.hits>=2}
+    else{const c={id:nextId++,cls:s.c,b:s.b,d:s.d,dh:[s.d],x:s.x,y:s.y,seen:now,hits:1};contacts.push(c);used.add(c)}
   }
+  dets=nd; detAt=now;
+  const nOk=nd.filter(d=>d.ok).length;
+  if(S.mode==='ir'&&state==='live'&&nOk>lastN){lock();buzz(25)} lastN=nOk;
   const halfView=Math.atan((v.sw/2)/f);
   contacts=contacts.filter(c=>{
-    const age=now-c.seen; if(age>MEMORY)return false;
+    const age=now-c.seen; if(age>MEMORY||(c.hits<2&&age>1200))return false;   // unconfirmed one-offs vanish fast
     const inView=Math.abs(angDiff(Math.atan2(c.x,c.y),h0))<halfView*.85;
     return !(inView&&age>LEFT_VIEW);                  // camera is looking right at it and it is gone
   });
@@ -260,7 +267,7 @@ async function detectLoop(g){
         if(g!==gen)break;
         if(S.mode==='hb'){                            // fine scan: one overlapping quarter per pass, for far-off people
           const now=performance.now(),q=tileI++%4,tw=v.sw*.58,th=v.sh*.58;
-          const tb=await detectRegion(v.sx+(q%2)*(v.sw-tw),v.sy+(q>>1)*(v.sh-th),tw,th);
+          const tb=await detectRegion(v.sx+(q%2)*(v.sw-tw),v.sy+(q>>1)*(v.sh-th),tw,th,true);
           if(g!==gen)break;
           tileDets=tileDets.filter(t=>now-t.t<900).concat(tb.map(b=>Object.assign(b,{t:now})));
           for(const t of tileDets)if(!boxes.some(b=>overlap(b,t)>.3))boxes.push(t);
@@ -443,15 +450,16 @@ function sonarStep(now){
     if(k2>=0)found.push({r:toRange(k2,s.sr),v:b2})}
   for(const f of found){
     const t=s.tracks.find(t=>Math.abs(t.r-f.r)<.45&&t.upd!==now);
-    if(t){const dt=Math.max(.05,(now-t.seen)/1000),nr=t.r+(f.r-t.r)*.5;t.v=t.v*.6+.4*(nr-t.r)/dt;t.r=nr;t.seen=now;t.snr=f.v;t.upd=now}
-    else s.tracks.push({r:f.r,v:0,seen:now,snr:f.v,upd:now});
+    if(t){t.rh.push(f.r);if(t.rh.length>5)t.rh.shift();const dt=Math.max(.05,(now-t.seen)/1000),nr=median(t.rh);t.v=t.v*.6+.4*(nr-t.r)/dt;t.r=nr;if(now-t.seen<500)t.hits++;t.seen=now;t.snr=f.v;t.upd=now}
+    else s.tracks.push({r:f.r,rh:[f.r],v:0,seen:now,snr:f.v,upd:now,hits:1});
   }
   s.tracks=s.tracks.filter(t=>now-t.seen<1500).sort((a,b)=>b.seen-a.seen||b.snr-a.snr).slice(0,3);
-  s.st=found.length?'motion':'quiet';
-  s.hist.push({t:now,d:found});while(s.hist.length&&now-s.hist[0].t>12000)s.hist.shift();
-  if(found.length&&now-s.hit>1500){s.hit=now;const r=found[0].r;heartbeat(.25+.35*clamp(1-r/SON.maxR,0,1),r<1.2);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
+  const conf=s.tracks.filter(t=>t.hits>=2&&t.seen===now);   // a ring needs two hits in a row
+  s.st=conf.length?'motion':'quiet';
+  s.hist.push({t:now,d:conf.map(t=>({r:t.r,v:t.snr}))});while(s.hist.length&&now-s.hist[0].t>12000)s.hist.shift();
+  if(conf.length&&now-s.hit>1500){s.hit=now;const r=conf[0].r;heartbeat(.25+.35*clamp(1-r/SON.maxR,0,1),r<1.2);buzz([40,100,30]);led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),120)}
 }
-const camMatch=(t,now)=>{let best=null,bd=1e9;for(const c of contacts){if(now-c.seen>3000)continue;const e=Math.abs(Math.hypot(c.x,c.y)-t.r);if(e<Math.max(.5,.3*t.r)&&e<bd){bd=e;best=c}}return best};
+const camMatch=(t,now)=>{let best=null,bd=1e9;for(const c of contacts){if(!ok(c)||now-c.seen>3000)continue;const e=Math.abs(Math.hypot(c.x,c.y)-t.r);if(e<Math.max(.5,.3*t.r)&&e<bd){bd=e;best=c}}return best};
 
 /* ---------- power ---------- */
 function fail(lines,g){if(g!==gen)return;state='error';errLines=lines;led.className='led err';stopCam()}
@@ -555,14 +563,14 @@ function update(now,dt){
   if(S.mode!=='hb')return -1;
   if(now-pulseAt>=period){
     pulseAt=now;pulseHits=0;prevR=0;ping();led.classList.add('flash');setTimeout(()=>led.classList.remove('flash'),110);
-    let near=Infinity;for(const c of contacts)if(now-c.seen<LIVE_MS&&liveInCone(c))near=Math.min(near,Math.hypot(c.x,c.y));
+    let near=Infinity;for(const c of contacts)if(ok(c)&&now-c.seen<LIVE_MS&&liveInCone(c))near=Math.min(near,Math.hypot(c.x,c.y));
     period=near<3?1500:2400;                         // close contact: the sensor pulses faster
   }
   const p=(now-pulseAt)/SWEEP; if(p>1)return -1;
   const r=range*Math.sin(p*PI/2);
   let closest=Infinity,fresh=0;
   for(const c of contacts){const d=Math.hypot(c.x,c.y);
-    if(d>prevR&&d<=r&&d<=range&&liveInCone(c)){const live=now-c.seen<LIVE_MS;
+    if(ok(c)&&d>prevR&&d<=r&&d<=range&&liveInCone(c)){const live=now-c.seen<LIVE_MS;
       blips.push({x:c.x,y:c.y,t:now,big:c.cls==='person',live});fresh++;if(live)closest=Math.min(closest,d)}}
   if(fresh&&!pulseHits&&closest<Infinity){const k=1-closest/range;heartbeat(.22+.5*k,closest<2);buzz(closest<2?[70,120,60,250,70,120,60]:[35,140,25])}
   pulseHits+=fresh; prevR=r; return r;
@@ -615,7 +623,7 @@ function drawRadar(now,sweepR,fs,pad){
       for(const d of dets)ctx.strokeRect(px+(d.x*vw-v.sx)/v.sw*pw,py+(d.y*vh-v.sy)/v.sh*ph,d.w*vw/v.sw*pw,d.h*vh/v.sh*ph)}
     ctx.restore();ctx.strokeStyle='rgba(90,170,255,.6)';ctx.lineWidth=dpr;ctx.strokeRect(px,py,pw,ph);
   }
-  let near=Infinity;for(const c of contacts)if(now-c.seen<LIVE_MS)near=Math.min(near,Math.hypot(c.x,c.y));
+  let near=Infinity;for(const c of contacts)if(ok(c)&&now-c.seen<LIVE_MS)near=Math.min(near,Math.hypot(c.x,c.y));
   label('RNG '+range+'M · '+zoomNow().n,pad,pad+fs*.6,'left',.8);
   label((gyroLive()?(oriSrc==='rel'?'GYRO REL':'GYRO'):'NO GYRO')+' · SCAN '+scanRate+'/S',pad,pad+fs*2,'left',gyroLive()&&scanRate?.45:.8);
   if(near<Infinity)label('NEAR '+near.toFixed(1)+'M',pad,pad+fs*3.4,'left',near<3?1:.8,near<3&&Math.floor(now/250)%2?'#e9f3ff':null);
@@ -629,7 +637,7 @@ function drawIR(now,fs,pad){
   if(thermal(now)){
     const vw=vid.videoWidth,vh=vid.videoHeight,v=tv,sc=Math.max(W/TW,H/TH),dw=TW*sc,dh=TH*sc,dx=(W-dw)/2,dy=(H-dh)/2;
     ctx.shadowBlur=0;ctx.imageSmoothingEnabled=true;ctx.drawImage(tcv,dx,dy,dw,dh);ctx.shadowBlur=3*dpr;
-    if(S.tgt&&now-detAt<800)for(const b of dets){
+    if(S.tgt&&now-detAt<800)for(const b of dets){if(!b.ok)continue;
       const x=dx+(b.x*vw-v.sx)/v.sw*dw,y=dy+(b.y*vh-v.sy)/v.sh*dh,w=b.w*vw/v.sw*dw,h=b.h*vh/v.sh*dh,c=Math.max(6*dpr,Math.min(w,h)*.22);
       ctx.strokeStyle=hud;ctx.lineWidth=2*dpr;ctx.beginPath();
       ctx.moveTo(x,y+c);ctx.lineTo(x,y);ctx.lineTo(x+c,y);ctx.moveTo(x+w-c,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+c);
@@ -648,7 +656,7 @@ function drawIR(now,fs,pad){
   label(segState==='ok'?'BODY MAP':segState==='load'?'BODY MAP LOADING':segState==='fail'?'BOX MODE':'',pad,pad+fs*2,'left',1,'rgba(216,235,255,.6)');
   const no=northOff(), deg=Math.round((((heading+(no||0))%TAU+TAU)%TAU)*180/PI)%360;
   label('HDG '+String(deg).padStart(3,'0')+'°',pad,H-pad-fs*.4,'left',1,hud);
-  label('TGT '+String(now-detAt<800?dets.length:0).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',1,hud);
+  label('TGT '+String(now-detAt<800?dets.filter(d=>d.ok).length:0).padStart(2,'0'),W-pad,H-pad-fs*.4,'right',1,hud);
   ctx.shadowBlur=0;
 }
 function drawSonar(now,fs,pad){
@@ -666,11 +674,11 @@ function drawSonar(now,fs,pad){
   for(const i of [2,4]){const [x,y]=at(PI*.75,i);label(i+'m',x+fs*.3,y+fs*.3,'left',1,col(.45))}
   if(s&&s.st!=='noecho')for(let i=0;i<3;i++){const ph=(now/1300+i/3)%1;   // outgoing chirps
     ctx.strokeStyle=col((1-ph)*.18);ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.arc(cx,cy,ph*R,0,TAU);ctx.stroke()}
-  for(const c of contacts){if(now-c.seen>3000)continue;const d=Math.hypot(c.x,c.y);if(d>SON.maxR)continue;   // what the camera has seen
+  for(const c of contacts){if(!ok(c)||now-c.seen>3000)continue;const d=Math.hypot(c.x,c.y);if(d>SON.maxR)continue;   // what the camera has seen
     const [x,y]=at(angDiff(Math.atan2(c.x,c.y),heading),d),q=4*dpr;ctx.strokeStyle=col(.35);ctx.lineWidth=dpr;ctx.strokeRect(x-q,y-q,q*2,q*2)}
   let lead=null;
   if(s)for(const t of s.tracks){
-    if(now-t.seen>600)continue;
+    if(now-t.seen>600||t.hits<2)continue;
     const al=clamp((t.snr-1)/5,.4,1), c=camMatch(t,now), arrow=t.v<-.15?-1:t.v>.15?1:0;
     if(!lead)lead={t,c};
     if(c){                                           // direction confirmed by the camera: a real blip
